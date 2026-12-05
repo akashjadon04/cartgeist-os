@@ -165,8 +165,8 @@ export function simulateToolOutput(
         openOrders: 19,
         avgOrderValueUsd: 164.5,
         flaggedOrders: [
-          { orderId: '#CG-4812', customer: 'nadia@roastery.example', totalUsd: 185, status: 'damage_claim_open' },
-          { orderId: '#CG-4819', customer: 'atelier-coffee@example.com', totalUsd: 420, status: 'fulfilled' },
+          { orderId: '#CG-4812', customer: 'nadia@roastery.akashworks.online', totalUsd: 185, status: 'damage_claim_open' },
+          { orderId: '#CG-4819', customer: 'atelier-coffee@akashworks.online', totalUsd: 420, status: 'fulfilled' },
         ],
       };
     case 'shopify_update_inventory':
@@ -211,7 +211,7 @@ export function simulateToolOutput(
     case 'hubspot_upsert_contact':
       return {
         contactId: 'hsc_4481',
-        email: input.email ?? 'vip@example.com',
+        email: input.email ?? 'vip@akashworks.online',
         tier: input.tier ?? 'Gold Wholesale',
         status: 'upserted',
       };
@@ -233,7 +233,7 @@ export function simulateToolOutput(
       };
     case 'support_issue_courtesy_credit':
       return {
-        customerEmail: input.customerEmail ?? 'customer@example.com',
+        customerEmail: input.customerEmail ?? 'customer@akashworks.online',
         amountUsd: input.amountUsd ?? 120,
         creditIssued: true,
       };
@@ -325,7 +325,7 @@ export function simulateToolOutput(
     case 'gdrive_upload_brief':
       return { filename: input.filename ?? 'ops-brief.md', folder: 'CartGeist SOP Vault', uploaded: true };
     case 'gdrive_share_external_folder':
-      return { folderId: input.folderId ?? '1A9xK8vN2bQ_sop_vault', sharedWith: input.email ?? 'partner@example.com' };
+      return { folderId: input.folderId ?? '1A9xK8vN2bQ_sop_vault', sharedWith: input.email ?? 'partner@akashworks.online' };
     case 'route_intent':
       return { routed: true, policyVersion: '2.1.0' };
     case 'dispatch_specialist':
@@ -369,7 +369,7 @@ function planSpecialistRoute(prompt: string, agents: SpecialistAgent[]): Planned
     });
   } else if (/\bcourtesy credit|store credit\b/i.test(lower)) {
     pushPlan('agent-support', 'support_issue_courtesy_credit', {
-      customerEmail: 'vip-buyer@example.com',
+      customerEmail: 'vip-buyer@akashworks.online',
       amountUsd: extractedAmount ?? 120,
     });
   }
@@ -392,7 +392,7 @@ function planSpecialistRoute(prompt: string, agents: SpecialistAgent[]): Planned
     if (/\bdelete\b/i.test(lower)) {
       pushPlan('agent-hubspot', 'hubspot_delete_crm_record', { recordId: 'hs_90218' });
     } else if (/\bupsert|create contact|add contact\b/i.test(lower)) {
-      pushPlan('agent-hubspot', 'hubspot_upsert_contact', { email: 'buyer@atelier.example', tier: 'VIP' });
+      pushPlan('agent-hubspot', 'hubspot_upsert_contact', { email: 'buyer@atelier.akashworks.online', tier: 'VIP' });
     } else {
       pushPlan('agent-hubspot', 'hubspot_search_deals', { stage: 'open' });
     }
@@ -485,7 +485,7 @@ function planSpecialistRoute(prompt: string, agents: SpecialistAgent[]): Planned
     if (/\bshare external\b/i.test(lower)) {
       pushPlan('agent-gdrive', 'gdrive_share_external_folder', {
         folderId: '1A9xK8vN2bQ_sop_vault',
-        email: 'external@example.com',
+        email: 'external@akashworks.online',
       });
     } else {
       pushPlan('agent-gdrive', 'gdrive_search_sops', { query: prompt.slice(0, 60) });

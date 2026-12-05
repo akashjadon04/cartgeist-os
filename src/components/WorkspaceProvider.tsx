@@ -222,7 +222,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         name: input.name.trim(),
         slug,
         industry: input.industry.trim() || 'D2C Commerce',
-        domain: input.domain.trim() || `${slug}.example`,
+        domain: input.domain.trim() || `${slug}.akashworks.online`,
         currency: 'USD',
         timezone: 'America/Los_Angeles',
         plan: input.plan || 'Growth Sandbox',

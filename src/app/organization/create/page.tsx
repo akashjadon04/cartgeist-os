@@ -24,7 +24,7 @@ export default function CreateOrganizationPage() {
     const created = createOrganization({
       name: name.trim(),
       industry: industry.trim(),
-      domain: domain.trim() || `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.example`,
+      domain: domain.trim() || `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.akashworks.online`,
       plan,
       brandVoice,
     });
@@ -88,7 +88,7 @@ export default function CreateOrganizationPage() {
                 type="text"
                 value={domain}
                 onChange={(e) => setDomain(e.target.value)}
-                placeholder="shop.kansoroast.example"
+                placeholder="shop.akashworks.online"
                 className="w-full rounded-lg border border-border-lm dark:border-border bg-bg-lm dark:bg-bg-light px-3.5 py-2.5 text-sm"
               />
             </div>
