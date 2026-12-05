@@ -3,114 +3,114 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CartGeistLogoMark } from '@/components/AppIcons';
+import { Eye, EyeOff } from 'lucide-react';
+import { CartGeistLogoMark, SignInArtworkSvg } from '@/components/AppIcons';
 import { useWorkspace } from '@/components/WorkspaceProvider';
 
 export default function SignUpPage() {
   const router = useRouter();
-  const { signInSandbox, createOrganization } = useWorkspace();
+  const { signInSandbox } = useWorkspace();
   const [name, setName] = useState('Akash Jadon');
   const [email, setEmail] = useState('akash@akashworks.online');
-  const [orgName, setOrgName] = useState('Atelier Roast Co.');
-  const [industry, setIndustry] = useState('Specialty Commerce');
+  const [password, setPassword] = useState('operator-sandbox-2026');
+  const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     await signInSandbox(email, name);
-    if (orgName.trim()) {
-      createOrganization({
-        name: orgName.trim(),
-        industry,
-        domain: `${orgName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.example`,
-      });
-    }
     router.push('/');
   };
 
   return (
-    <div className="min-h-screen bg-[#f4f4f5] dark:bg-[#09090b] flex flex-col items-center justify-center p-4 sm:p-8">
-      <div className="w-full max-w-[920px] rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 shadow-2xl grid grid-cols-1 md:grid-cols-2 bg-white">
-        <div className="p-8 sm:p-10 bg-white text-zinc-900 flex flex-col justify-center space-y-5">
-          <Link href="/" className="inline-flex items-center gap-2.5 w-fit">
-            <CartGeistLogoMark size={28} />
-            <span className="text-lg font-bold tracking-tight text-zinc-950">CartGeist OS</span>
-          </Link>
+    <div className="min-h-screen bg-gray-100 flex items-center justify-center px-4 py-8 sm:p-6 md:p-4 font-generalSans">
+      <div className="w-full max-w-6xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden">
+        <div className="flex flex-col md:flex-row min-h-[600px]">
+          <div className="w-full flex-1 p-6 sm:p-8 lg:p-12 flex flex-col justify-center bg-white text-slate-900">
+            <div className="max-w-md mx-auto w-full">
+              <Link href="/" className="mb-8 flex items-center gap-3 w-fit">
+                <CartGeistLogoMark size={28} />
+                <div className="font-generalSans font-semibold text-2xl text-slate-900">CartGeist OS</div>
+              </Link>
 
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-950">Create Workspace</h1>
-            <p className="text-xs text-zinc-500 mt-1">
-              Provision your multi-agent tenant with scoped MCP tools &amp; $100 HITL caps
-            </p>
+              <div className="mb-7">
+                <h1 className="text-2xl font-semibold text-slate-900 mb-2">Create Account</h1>
+                <p className="text-gray-600 text-sm">
+                  Provision your MIT autonomous commerce control plane workspace
+                </p>
+              </div>
+
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div>
+                  <label htmlFor="name" className="text-sm text-slate-900 font-bold mb-1.5 block">
+                    Operator Name
+                  </label>
+                  <input
+                    id="name"
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0056D2]/30"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="email" className="text-sm text-slate-900 font-bold mb-1.5 block">
+                    Work Email
+                  </label>
+                  <input
+                    id="email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0056D2]/30"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="password" className="text-sm text-slate-900 font-bold mb-1.5 block">
+                    Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="password"
+                      type={showPw ? 'text' : 'password'}
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2.5 pr-10 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0056D2]/30"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPw((v) => !v)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 cursor-pointer"
+                    >
+                      {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="w-full bg-[#111119] hover:bg-blue-800 text-white py-3 rounded-lg font-medium transition-colors cursor-pointer"
+                >
+                  {busy ? 'Provisioning...' : 'Provision Operator Workspace'}
+                </button>
+              </form>
+
+              <div className="mt-6 text-center text-sm">
+                <span className="text-gray-600">Already have an account? </span>
+                <Link href="/signin" className="text-slate-900 font-medium hover:underline">
+                  Sign in
+                </Link>
+              </div>
+            </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-3.5">
-            <div>
-              <label className="block text-xs font-semibold text-zinc-800 mb-1">Full Name</label>
-              <input
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-zinc-900"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-zinc-800 mb-1">Work Email</label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-zinc-900"
-              />
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-zinc-800 mb-1">Organization</label>
-                <input
-                  required
-                  value={orgName}
-                  onChange={(e) => setOrgName(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-zinc-900"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-zinc-800 mb-1">Industry</label>
-                <input
-                  required
-                  value={industry}
-                  onChange={(e) => setIndustry(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-zinc-900"
-                />
-              </div>
-            </div>
-            <button
-              type="submit"
-              disabled={busy}
-              className="w-full rounded-lg bg-[#2e8555] hover:bg-[#256f46] px-4 py-2.5 text-sm font-semibold text-white transition-colors cursor-pointer"
-            >
-              Create Workspace &amp; Enter Deck
-            </button>
-          </form>
-
-          <p className="text-center text-xs text-zinc-500">
-            Already registered?{' '}
-            <Link href="/signin" className="font-semibold text-zinc-900 hover:underline">
-              Sign in
-            </Link>
-          </p>
-        </div>
-
-        <div className="relative hidden md:flex items-center justify-center p-8 bg-gradient-to-br from-[#07111e] via-[#0a1929] to-[#0a2e22] overflow-hidden">
-          <div className="relative z-10 w-full max-w-[330px] rounded-2xl border border-white/10 bg-[#0b1623]/85 p-6 shadow-2xl space-y-4">
-            <div className="text-xl font-bold text-white">Isolated Tenant Plane</div>
-            <p className="text-xs text-zinc-400 leading-relaxed">
-              15 specialists, scoped n8n webhooks, encrypted Secrets Vault &amp; immutable SHA-256 HMAC receipts.
-            </p>
-            <div className="text-[11px] font-mono text-emerald-400">
-              MIT © 2026 Akash Jadon · akashworks.online
-            </div>
+          <div className="relative hidden md:block md:flex-1 overflow-hidden">
+            <SignInArtworkSvg />
           </div>
         </div>
       </div>

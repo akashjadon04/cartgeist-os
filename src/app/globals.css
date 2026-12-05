@@ -1,56 +1,93 @@
+@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap");
+@import url("https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&display=swap");
+
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-generalSans: "General Sans", "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "General Sans", "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Exact Cool Obsidian Indigo Dark Tokens */
+  --color-bg-dark: oklch(0.1 0 272);
+  --color-bg: oklch(0.15 0 272);
+  --color-bg-light: oklch(0.2 0 272);
+  --color-text: oklch(0.96 0 272);
+  --color-text-muted: oklch(0.76 0 272);
+  --color-highlight: oklch(0.5 0 272);
+  --color-border: oklch(0.32 0.015 272);
+  --color-border-muted: oklch(0.25 0.01 272);
+  --color-primary: oklch(0.76 0.1 272);
+  --color-secondary: oklch(0.76 0.1 92);
+  --color-danger: oklch(0.7 0.12 25);
+  --color-warning: oklch(0.76 0.12 85);
+  --color-success: oklch(0.72 0.12 160);
+  --color-info: oklch(0.62 0.12 260);
+
+  /* Exact Crisp Lavender-Slate Light Tokens */
+  --color-bg-dark-lm: oklch(0.94 0.008 272);
+  --color-bg-lm: oklch(0.97 0.005 272);
+  --color-bg-light-lm: oklch(1 0 272);
+  --color-text-lm: oklch(0.15 0.01 272);
+  --color-text-muted-lm: oklch(0.45 0.015 272);
+  --color-highlight-lm: oklch(1 0 272);
+  --color-border-lm: oklch(0.84 0.012 272);
+  --color-border-muted-lm: oklch(0.88 0.01 272);
+  --color-primary-lm: oklch(0.46 0.19 262);
+  --color-secondary-lm: oklch(0.45 0.1 92);
+  --color-danger-lm: oklch(0.54 0.18 25);
+  --color-warning-lm: oklch(0.55 0.15 80);
+  --color-success-lm: oklch(0.5 0.14 160);
+  --color-info-lm: oklch(0.5 0.16 260);
+}
 
 :root,
 html.dark {
   color-scheme: dark;
-  --cg-bg: #09090b;
-  --cg-sidebar: #0c0c0f;
-  --cg-surface: #111114;
-  --cg-elevated: #18181b;
-  --cg-border: #27272a;
-  --cg-border-strong: #3f3f46;
-  --cg-ink: #fafafa;
-  --cg-secondary: #a1a1aa;
-  --cg-muted: #71717a;
-  --cg-btn-bg: #fafafa;
-  --cg-btn-fg: #09090b;
+  --cg-bg: oklch(0.1 0 272);
+  --cg-sidebar: oklch(0.2 0 272);
+  --cg-surface: oklch(0.15 0 272);
+  --cg-elevated: oklch(0.2 0 272);
+  --cg-border: oklch(0.32 0.015 272);
+  --cg-border-strong: oklch(0.46 0.02 272);
+  --cg-ink: oklch(0.96 0 272);
+  --cg-secondary: oklch(0.76 0 272);
+  --cg-muted: oklch(0.64 0 272);
+  --cg-btn-bg: #f8fafc;
+  --cg-btn-fg: #090910;
   --cg-emerald: #10b981;
-  --color-background: #09090b;
-  --color-foreground: #fafafa;
-  --color-card: #111114;
-  --color-muted-foreground: #a1a1aa;
-  --color-border: #27272a;
-  --color-primary: #38bdf8;
-  --color-primary-foreground: #09090b;
+  --cg-cobalt: #3b82f6;
+  --color-background: oklch(0.1 0 272);
+  --color-foreground: oklch(0.96 0 272);
+  --color-card: oklch(0.15 0 272);
+  --color-muted-foreground: oklch(0.76 0 272);
+  --color-primary-foreground: #090910;
   --color-chart-2: #10b981;
   --color-chart-3: #8b5cf6;
-  --font-sans: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "IBM Plex Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 html.light {
   color-scheme: light;
-  --cg-bg: #fafafa;
-  --cg-sidebar: #ffffff;
-  --cg-surface: #ffffff;
-  --cg-elevated: #f4f4f5;
-  --cg-border: #e4e4e7;
-  --cg-border-strong: #d4d4d8;
-  --cg-ink: #09090b;
-  --cg-secondary: #52525b;
-  --cg-muted: #71717a;
-  --cg-btn-bg: #09090b;
-  --cg-btn-fg: #fafafa;
+  --cg-bg: oklch(0.94 0.008 272);
+  --cg-sidebar: oklch(1 0 272);
+  --cg-surface: oklch(0.97 0.005 272);
+  --cg-elevated: oklch(1 0 272);
+  --cg-border: oklch(0.84 0.012 272);
+  --cg-border-strong: oklch(0.7 0.015 272);
+  --cg-ink: oklch(0.15 0.01 272);
+  --cg-secondary: oklch(0.42 0.015 272);
+  --cg-muted: oklch(0.55 0.015 272);
+  --cg-btn-bg: #0f172a;
+  --cg-btn-fg: #f8fafc;
   --cg-emerald: #059669;
-  --color-background: #fafafa;
-  --color-foreground: #09090b;
-  --color-card: #ffffff;
-  --color-muted-foreground: #52525b;
-  --color-border: #e4e4e7;
-  --color-primary: #0f766e;
+  --cg-cobalt: #0056d2;
+  --color-background: oklch(0.94 0.008 272);
+  --color-foreground: oklch(0.15 0.01 272);
+  --color-card: oklch(1 0 272);
+  --color-muted-foreground: oklch(0.45 0.015 272);
   --color-primary-foreground: #ffffff;
-  --color-chart-2: #0d9488;
+  --color-chart-2: #059669;
   --color-chart-3: #6d28d9;
 }
 
@@ -62,9 +99,13 @@ html,
 body {
   background-color: var(--cg-bg);
   color: var(--cg-ink);
-  font-family: var(--font-sans);
+  font-family: var(--font-generalSans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+.font-generalSans {
+  font-family: var(--font-generalSans);
 }
 
 code,
@@ -73,20 +114,25 @@ pre,
   font-family: var(--font-mono);
 }
 
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--cg-bg);
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
   background: var(--cg-border-strong);
   border-radius: 999px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--cg-muted);
 }

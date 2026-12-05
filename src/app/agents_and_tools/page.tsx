@@ -1,12 +1,11 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Bot,
   ChevronLeft,
   ChevronRight,
+  GitBranch,
   LayoutGrid,
   Network,
   Play,
@@ -16,577 +15,475 @@ import {
   Wrench,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { AgentGlyph, ToolBrandIcon } from '@/components/AppIcons';
+import { AgentsGraphView } from '@/components/AgentsGraphView';
 import { ProjectWorkflowTree } from '@/components/ui/projec-t-workflow-tree';
 import { useWorkspace } from '@/components/WorkspaceProvider';
 import { simulateToolOutput } from '@/lib/agent-engine';
-import type { AgentTool, SpecialistAgent } from '@/lib/types';
+import type { AgentTool } from '@/lib/types';
 
-const TILE_GRADIENTS = [
-  'from-blue-500 to-cyan-500',
-  'from-purple-500 to-fuchsia-600',
-  'from-rose-500 to-pink-500',
-  'from-amber-500 to-orange-500',
-  'from-emerald-500 to-teal-500',
-  'from-indigo-500 to-violet-500',
-];
-
-function AgentHierarchyCanvas({
-  agents,
-  orientation,
-  onSelectAgent,
-}: {
-  agents: SpecialistAgent[];
-  orientation: 'vertical' | 'horizontal';
-  onSelectAgent: (id: string) => void;
-}) {
-  const supervisor = agents.find((a) => a.parentId === null) ?? agents[0];
-  const tier1 = agents.filter((a) => a.parentId === supervisor?.id);
-  const tier2 = agents.filter((a) => a.parentId !== null && a.parentId !== supervisor?.id);
-
-  const boxW = 166;
-  const gapX = 18;
-  const colCount = Math.max(tier1.length, tier2.length, 4);
-  const svgW = Math.max(1060, 48 + colCount * (boxW + gapX));
-  const svgH = orientation === 'horizontal' ? 420 : 440;
-
-  const supX = svgW / 2 - 110;
-  const supY = 24;
-
-  const tier1Positions = tier1.map((ag, idx) => {
-    const startX = (svgW - (tier1.length * boxW + (tier1.length - 1) * gapX)) / 2;
-    return { agent: ag, x: startX + idx * (boxW + gapX), y: 155 };
-  });
-
-  const tier2Positions = tier2.map((ag, idx) => {
-    const startX = (svgW - (tier2.length * boxW + (tier2.length - 1) * gapX)) / 2;
-    return { agent: ag, x: startX + idx * (boxW + gapX), y: 310 };
-  });
-
-  const allPlaced = [
-    ...(supervisor ? [{ agent: supervisor, x: supX, y: supY, w: 220 }] : []),
-    ...tier1Positions.map((p) => ({ ...p, w: boxW })),
-    ...tier2Positions.map((p) => ({ ...p, w: boxW })),
-  ];
-  const posMap = new Map(allPlaced.map((p) => [p.agent.id, p]));
-
-  return (
-    <div className="overflow-x-auto rounded-xl border border-[var(--cg-border)] bg-[var(--cg-bg)] p-3">
-      <svg
-        viewBox={`0 0 ${svgW} ${svgH}`}
-        className="w-full min-w-[960px]"
-        role="img"
-        aria-label="CartGeist Agent Hierarchy Graph"
-      >
-        {allPlaced.map((node) => {
-          if (!node.agent.parentId) return null;
-          const parent = posMap.get(node.agent.parentId);
-          if (!parent) return null;
-          const x1 = parent.x + parent.w / 2;
-          const y1 = parent.y + 68;
-          const x2 = node.x + node.w / 2;
-          const y2 = node.y;
-          const midY = (y1 + y2) / 2;
-          return (
-            <path
-              key={`edge-${node.agent.id}`}
-              d={`M ${x1} ${y1} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${y2}`}
-              fill="none"
-              stroke="#10b981"
-              strokeOpacity="0.65"
-              strokeWidth="1.5"
-            />
-          );
-        })}
-
-        {supervisor && (
-          <g
-            transform={`translate(${supX}, ${supY})`}
-            onClick={() => onSelectAgent(supervisor.id)}
-            className="cursor-pointer"
-          >
-            <rect width="220" height="68" rx="10" fill="#18181b" stroke="#3b82f6" strokeWidth="2" />
-            <text x="14" y="25" fill="#60a5fa" fontSize="9.5" fontWeight="700" fontFamily="ui-monospace, monospace">
-              SUPERVISOR
-            </text>
-            <text x="14" y="45" fill="#fafafa" fontSize="13" fontWeight="700" fontFamily="ui-sans-serif, system-ui">
-              {supervisor.name}
-            </text>
-            <text x="14" y="60" fill="#a1a1aa" fontSize="10" fontFamily="ui-monospace, monospace">
-              {supervisor.tools.length} tools · {supervisor.metrics.calls} calls
-            </text>
-          </g>
-        )}
-
-        {[...tier1Positions, ...tier2Positions].map(({ agent, x, y }) => {
-          const label = agent.name.replace(/ Agent$/i, '');
-          return (
-            <g
-              key={agent.id}
-              transform={`translate(${x}, ${y})`}
-              onClick={() => onSelectAgent(agent.id)}
-              className="cursor-pointer"
-            >
-              <rect
-                width={boxW}
-                height="68"
-                rx="10"
-                fill="#111114"
-                stroke={agent.status === 'active' ? '#27272a' : '#3f3f46'}
-                strokeWidth="1.5"
-              />
-              <text x="11" y="21" fill="#34d399" fontSize="9" fontWeight="700" fontFamily="ui-monospace, monospace">
-                {agent.category.toUpperCase()}
-              </text>
-              <text x="11" y="40" fill="#fafafa" fontSize="12" fontWeight="600" fontFamily="ui-sans-serif, system-ui">
-                {label.length > 20 ? `${label.slice(0, 18)}…` : label}
-              </text>
-              <text x="11" y="57" fill="#71717a" fontSize="10" fontFamily="ui-monospace, monospace">
-                {agent.tools.length} tools · {agent.status}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-    </div>
-  );
-}
+const VERIFIED_IDS = new Set([
+  'agent-supervisor',
+  'agent-research',
+  'agent-analyst',
+  'agent-marketing',
+  'agent-seo',
+  'agent-shopify',
+  'agent-hubspot',
+  'agent-gdrive',
+  'agent-meta',
+  'agent-email',
+  'agent-support',
+  'agent-ads',
+]);
 
 export default function AgentsAndToolsPage() {
   const router = useRouter();
   const { snapshot, updateAgent, recordAuditEvent } = useWorkspace();
-  const [viewMode, setViewMode] = useState<'grid' | 'graph'>('grid');
-  const [graphSubMode, setGraphSubMode] = useState<'hierarchy' | 'planned_tree'>('hierarchy');
-  const [orientation, setOrientation] = useState<'vertical' | 'horizontal'>('vertical');
-  const [verifiedTab, setVerifiedTab] = useState<'all' | 'verified' | 'custom'>('all');
-  const [toolFilter, setToolFilter] = useState<'all' | 'connected'>('all');
-  const [query, setQuery] = useState('');
-  const [slide, setSlide] = useState(0);
-  const [selectedAgentId, setSelectedAgentId] = useState<string>(snapshot.agents[0]?.id ?? 'agent-supervisor');
-  const [toolOutputs, setToolOutputs] = useState<Record<string, { output: Record<string, unknown>; ms: number }>>({});
 
-  const totalTools = useMemo(
-    () => snapshot.agents.reduce((acc, a) => acc + a.tools.length, 0),
-    [snapshot.agents]
-  );
+  const [viewMode, setViewMode] = useState<'cards' | 'graph'>('cards');
+  const [graphSubMode, setGraphSubMode] = useState<'hierarchy' | 'tree'>('hierarchy');
+  const [search, setSearch] = useState('');
+  const [agentFilter, setAgentFilter] = useState<'all' | 'verified' | 'custom'>('all');
+  const [toolsScope, setToolsScope] = useState<'all' | 'connected'>('all');
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [selectedAgentId, setSelectedAgentId] = useState(snapshot.agents[0]?.id ?? 'agent-supervisor');
+  const [toolsExpanded, setToolsExpanded] = useState(false);
+
+  const [testRunOut, setTestRunOut] = useState<{
+    toolName: string;
+    latencyMs: number;
+    output: Record<string, unknown>;
+  } | null>(null);
 
   const filteredAgents = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return snapshot.agents.filter((a, idx) => {
-      const tabOk =
-        verifiedTab === 'all'
-          ? true
-          : verifiedTab === 'verified'
-            ? idx < 15
-            : idx >= 15;
-      const qOk =
-        !q ||
-        a.name.toLowerCase().includes(q) ||
-        a.role.toLowerCase().includes(q) ||
-        a.tools.some((t) => t.name.toLowerCase().includes(q));
-      return tabOk && qOk;
+    const q = search.trim().toLowerCase();
+    return snapshot.agents.filter((ag) => {
+      const isVerified = VERIFIED_IDS.has(ag.id) || ag.id.startsWith('agent-');
+      if (agentFilter === 'verified' && !isVerified) return false;
+      if (agentFilter === 'custom' && isVerified) return false;
+      if (!q) return true;
+      return (
+        ag.name.toLowerCase().includes(q) ||
+        ag.role.toLowerCase().includes(q) ||
+        ag.tools.some((t) => t.name.toLowerCase().includes(q) || t.description.toLowerCase().includes(q))
+      );
     });
-  }, [query, snapshot.agents, verifiedTab]);
+  }, [snapshot.agents, search, agentFilter]);
 
-  const totalSlides = Math.max(1, Math.ceil(filteredAgents.length / 3));
-  const safeSlide = Math.min(slide, totalSlides - 1);
-  const visibleSlice = filteredAgents.slice(safeSlide * 3, safeSlide * 3 + 3);
+  const perSlide = 3;
+  const slideCount = Math.max(1, Math.ceil(filteredAgents.length / perSlide));
+  const safeSlide = Math.min(slideIndex, slideCount - 1);
+  const visibleSlots = filteredAgents.slice(safeSlide * perSlide, safeSlide * perSlide + perSlide);
 
   const selectedAgent =
-    snapshot.agents.find((a) => a.id === selectedAgentId) ?? filteredAgents[0] ?? snapshot.agents[0];
+    filteredAgents.find((a) => a.id === selectedAgentId) ??
+    snapshot.agents.find((a) => a.id === selectedAgentId) ??
+    filteredAgents[0] ??
+    snapshot.agents[0];
 
-  const handleQuickRunTool = (agent: SpecialistAgent, tool: AgentTool) => {
-    const started = performance.now();
-    const out = simulateToolOutput(tool.name, { query: 'live_tool_check' }, snapshot);
-    const ms = Math.max(2, Math.round(performance.now() - started));
-    setToolOutputs((prev) => ({ ...prev, [tool.id]: { output: out, ms } }));
-    updateAgent(agent.id, {
-      metrics: { ...agent.metrics, calls: agent.metrics.calls + 1 },
+  const toolsForTable = useMemo(() => {
+    if (!selectedAgent) return [];
+    if (toolsScope === 'connected') {
+      return selectedAgent.tools.filter((t) => t.scope !== 'guarded');
+    }
+    return selectedAgent.tools;
+  }, [selectedAgent, toolsScope]);
+
+  const shownTools = toolsExpanded ? toolsForTable : toolsForTable.slice(0, 6);
+  const totalTools = snapshot.agents.reduce((sum, ag) => sum + ag.tools.length, 0);
+
+  const handleRunToolTest = (tool: AgentTool) => {
+    if (!selectedAgent) return;
+    const t0 = performance.now();
+    const output = simulateToolOutput(tool.name, { query: 'live_tool_check' }, snapshot);
+    const latencyMs = Math.max(2, Math.round(performance.now() - t0));
+    setTestRunOut({ toolName: tool.name, latencyMs, output });
+    updateAgent(selectedAgent.id, {
+      metrics: { ...selectedAgent.metrics, calls: selectedAgent.metrics.calls + 1 },
     });
     recordAuditEvent({
-      actor: agent.name,
-      action: `${tool.name} (live_run)`,
+      actor: selectedAgent.name,
+      action: `${tool.name} (manual_test)`,
       scope: tool.scope,
-      target: 'Agents & Tools Console',
+      target: selectedAgent.id,
       status: 'verified',
-      payload: out,
+      payload: output,
     });
   };
 
   return (
-    <AppShell hideHeaderTitle>
-      <div className="space-y-6">
-        {/* Exact PulseOps Agents & tools header */}
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight text-[var(--cg-ink)]">Agents &amp; tools</h1>
-            <p className="text-sm text-[var(--cg-secondary)] mt-1 max-w-xl">
-              Browse specialists that power your workspace. Select an agent to review its tools and permissions, or open the graph to see how everything connects.
-            </p>
-          </div>
+    <AppShell
+      title="Agents & tools"
+      subtitle="Browse specialists that power your workspace. Select an agent to review its tools and permissions, or open the graph to see how everything connects."
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => router.push('/agents_and_tools/create')}
+            className="inline-flex h-10 items-center gap-2 rounded-[4px] border-2 border-border dark:border-highlight-lm bg-[linear-gradient(180deg,var(--color-bg)_0%,var(--color-bg-dark)_100%)] px-4 text-sm font-medium text-text shadow-md hover:opacity-90 dark:bg-[linear-gradient(180deg,var(--color-bg-light-lm)_0%,var(--color-bg-dark-lm)_100%)] dark:text-text-lm cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Create new agent</span>
+          </button>
 
-          <div className="flex flex-col items-end gap-2.5">
-            <Link
-              href="/agents_and_tools/create"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--cg-btn-bg)] text-[var(--cg-btn-fg)] px-4 py-2 text-xs font-semibold shadow-sm hover:opacity-90"
+          <div className="flex rounded-xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg-light p-1 shadow-xs">
+            <button
+              type="button"
+              onClick={() => setViewMode('cards')}
+              className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${
+                viewMode === 'cards'
+                  ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                  : 'text-text-muted-lm dark:text-text-muted hover:text-text-lm dark:hover:text-text'
+              }`}
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Create new agent</span>
-            </Link>
-
-            <div className="inline-flex rounded-lg border border-[var(--cg-border)] bg-[var(--cg-surface)] p-0.5">
+              <LayoutGrid className="h-4 w-4" />
+              <span>Cards</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('graph')}
+              className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${
+                viewMode === 'graph'
+                  ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                  : 'text-text-muted-lm dark:text-text-muted hover:text-text-lm dark:hover:text-text'
+              }`}
+            >
+              <Network className="h-4 w-4" />
+              <span>Graph</span>
+            </button>
+          </div>
+        </div>
+      }
+    >
+      {viewMode === 'graph' ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg p-4">
+            <div className="text-sm text-text-muted-lm dark:text-text-muted">
+              <strong className="text-text-lm dark:text-text">{snapshot.agents.length} agents</strong> ·{' '}
+              {totalTools} MCP tools · Click any agent node to inspect configuration &amp; run tests
+            </div>
+            <div className="inline-flex rounded-lg border border-border-lm dark:border-border bg-bg-lm dark:bg-bg-light p-1">
               <button
                 type="button"
-                onClick={() => setViewMode('grid')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
-                  viewMode === 'grid'
-                    ? 'bg-[var(--cg-btn-bg)] text-[var(--cg-btn-fg)]'
-                    : 'text-[var(--cg-secondary)]'
+                onClick={() => setGraphSubMode('hierarchy')}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                  graphSubMode === 'hierarchy'
+                    ? 'bg-[#0056D2] text-white'
+                    : 'text-text-muted-lm dark:text-text-muted'
                 }`}
               >
-                <LayoutGrid className="w-3.5 h-3.5" />
-                <span>Cards</span>
+                <Network className="h-3.5 w-3.5" />
+                <span>Dagre Agent &amp; Tool Graph</span>
               </button>
               <button
                 type="button"
-                onClick={() => setViewMode('graph')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
-                  viewMode === 'graph'
-                    ? 'bg-[var(--cg-btn-bg)] text-[var(--cg-btn-fg)]'
-                    : 'text-[var(--cg-secondary)]'
+                onClick={() => setGraphSubMode('tree')}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                  graphSubMode === 'tree'
+                    ? 'bg-[#0056D2] text-white'
+                    : 'text-text-muted-lm dark:text-text-muted'
                 }`}
               >
-                <Network className="w-3.5 h-3.5" />
-                <span>Graph</span>
+                <GitBranch className="h-3.5 w-3.5" />
+                <span>HITL &amp; Planned Tree</span>
               </button>
             </div>
           </div>
-        </div>
 
-        {/* Search + All | Verified | Custom row */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative flex-1 min-w-[240px]">
-            <Search className="w-4 h-4 text-[var(--cg-muted)] absolute left-3.5 top-3" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setSlide(0);
-              }}
-              placeholder="Search agents or connected tools..."
-              className="w-full rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] pl-10 pr-4 py-2.5 text-sm text-[var(--cg-ink)] focus:outline-none focus:border-[var(--cg-border-strong)]"
-            />
-          </div>
-
-          <div className="inline-flex rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-1 gap-1">
-            {(['all', 'verified', 'custom'] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => {
-                  setVerifiedTab(t);
-                  setSlide(0);
-                }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize cursor-pointer ${
-                  verifiedTab === t
-                    ? 'bg-[var(--cg-elevated)] text-[var(--cg-ink)]'
-                    : 'text-[var(--cg-secondary)] hover:text-[var(--cg-ink)]'
-                }`}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {viewMode === 'graph' ? (
-          <div className="rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-base font-bold text-[var(--cg-ink)]">
-                  Agent &amp; tool graph{' '}
-                  <span className="text-xs font-mono font-normal text-[var(--cg-muted)] ml-1">
-                    {snapshot.agents.length} agents · {totalTools} tools
-                  </span>
-                </h2>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <div className="inline-flex rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] p-0.5 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setGraphSubMode('hierarchy')}
-                    className={`px-2.5 py-1 rounded-md cursor-pointer ${
-                      graphSubMode === 'hierarchy'
-                        ? 'bg-[var(--cg-elevated)] text-[var(--cg-ink)]'
-                        : 'text-[var(--cg-secondary)]'
-                    }`}
-                  >
-                    Network Graph
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setGraphSubMode('planned_tree')}
-                    className={`px-2.5 py-1 rounded-md cursor-pointer ${
-                      graphSubMode === 'planned_tree'
-                        ? 'bg-[var(--cg-elevated)] text-[var(--cg-ink)]'
-                        : 'text-[var(--cg-secondary)]'
-                    }`}
-                  >
-                    Planned &amp; HITL Tree
-                  </button>
-                </div>
-
-                {graphSubMode === 'hierarchy' && (
-                  <div className="inline-flex rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] p-0.5 text-xs">
-                    {(['vertical', 'horizontal'] as const).map((o) => (
-                      <button
-                        key={o}
-                        type="button"
-                        onClick={() => setOrientation(o)}
-                        className={`px-2.5 py-1 rounded-md capitalize cursor-pointer ${
-                          orientation === o
-                            ? 'bg-[var(--cg-elevated)] text-[var(--cg-ink)]'
-                            : 'text-[var(--cg-secondary)]'
-                        }`}
-                      >
-                        {o}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {graphSubMode === 'hierarchy' ? (
-              <AgentHierarchyCanvas
-                agents={snapshot.agents}
-                orientation={orientation}
-                onSelectAgent={(id) => router.push(`/agents_and_tools/${id}`)}
+          {graphSubMode === 'hierarchy' ? (
+            <AgentsGraphView agents={snapshot.agents} />
+          ) : (
+            <div className="rounded-xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg overflow-hidden">
+              <ProjectWorkflowTree
+                theme="auto"
+                clientName="Akash Commerce Ops"
+                onboardedDate={`${snapshot.agents.length} Agents · ${totalTools} Tools`}
+                taskTitle="Multi-Agent Delegation & HITL"
+                notesTitle="Scoped MCP Policy"
+                notesUpdated="Live RBAC"
+                notesPreview="Read / Write / Guarded ($100 Cap)"
+                subtasksHeading="Orchestration Sub-steps"
+                subtaskTitle={selectedAgent?.tools[0]?.name || 'shopify_get_products'}
+                rolesPillLabel="Active Swarm Owners"
+                pmRoleTitle={selectedAgent?.name || 'CartGeist Supervisor'}
+                pmRoleSubtitle="Primary Orchestrator"
+                uxRoleTitle="HITL & Prompt Shield"
+                uxRoleSubtitle="Governance & Audit Layer"
               />
-            ) : (
-              <div className="rounded-xl border border-[var(--cg-border)] overflow-hidden">
-                <ProjectWorkflowTree
-                  theme="auto"
-                  clientName="Akash Commerce Ops"
-                  onboardedDate={`${snapshot.agents.length} Agents · ${totalTools} Tools`}
-                  taskTitle="Multi-Agent Delegation & HITL"
-                  notesTitle="HMAC Policy Ledger"
-                  notesUpdated="Chain Verified"
-                  notesPreview="Supervisor routes read ops automatically and enforces $100 HITL approval gates across all workers."
-                  subtasksHeading="Planned Agent Subtasks"
-                  subtaskTitle="Execute Scoped Tool + Sign HMAC"
-                  rolesPillLabel="Assigned Specialists"
-                  pmRoleTitle="CartGeist Supervisor"
-                  pmRoleSubtitle="Root Router & Spend Guard"
-                  uxRoleTitle="Shopify & HubSpot Agents"
-                  uxRoleSubtitle="Scoped Tool Execution"
-                />
-              </div>
-            )}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {/* Search + All | Verified | Custom Filter Bar */}
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
+            <div className="relative min-w-0 flex-1">
+              <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted-lm dark:text-text-muted" />
+              <input
+                type="search"
+                placeholder="Search agents or connected tools…"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setSlideIndex(0);
+                }}
+                className="h-10 w-full rounded-xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg pl-10 pr-4 text-sm text-text-lm dark:text-text shadow-xs placeholder:text-text-muted-lm dark:placeholder:text-text-muted focus:border-[#0056D2] focus:outline-none focus:ring-2 focus:ring-[#0056D2]/20"
+              />
+            </div>
+            <div className="flex shrink-0 rounded-xl border border-border-lm dark:border-border bg-bg-lm dark:bg-bg p-1">
+              {(
+                [
+                  ['all', 'All'],
+                  ['verified', 'Verified'],
+                  ['custom', 'Custom'],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setAgentFilter(key);
+                    setSlideIndex(0);
+                  }}
+                  className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors cursor-pointer ${
+                    agentFilter === key
+                      ? 'bg-bg-light-lm dark:bg-bg-light text-text-lm dark:text-text shadow-xs'
+                      : 'text-text-muted-lm dark:text-text-muted hover:text-text-lm dark:hover:text-text'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
-        ) : (
-          <>
-            {/* Slide counter + Prev/Next */}
-            <div className="flex items-center justify-between text-xs text-[var(--cg-muted)] font-mono">
-              <span>
-                {filteredAgents.length} agents · slide {safeSlide + 1} of {totalSlides}
-              </span>
+
+          {/* 3-Card Horizontal Slide Carousel */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs text-text-muted-lm dark:text-text-muted">
+                {filteredAgents.length} agents
+                {slideCount > 1 && ` · slide ${safeSlide + 1} of ${slideCount}`}
+              </p>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  aria-label="Previous slide"
                   disabled={safeSlide === 0}
-                  onClick={() => setSlide((s) => Math.max(0, s - 1))}
-                  className="w-7 h-7 rounded-full border border-[var(--cg-border)] bg-[var(--cg-surface)] flex items-center justify-center disabled:opacity-40 cursor-pointer"
+                  onClick={() => setSlideIndex((s) => Math.max(0, s - 1))}
+                  aria-label="Previous agent slide"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg text-text-lm dark:text-text disabled:opacity-40 cursor-pointer"
                 >
-                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <ChevronLeft className="h-4 w-4" />
                 </button>
                 <button
                   type="button"
-                  aria-label="Next slide"
-                  disabled={safeSlide >= totalSlides - 1}
-                  onClick={() => setSlide((s) => Math.min(totalSlides - 1, s + 1))}
-                  className="w-7 h-7 rounded-full border border-[var(--cg-border)] bg-[var(--cg-surface)] flex items-center justify-center disabled:opacity-40 cursor-pointer"
+                  disabled={safeSlide >= slideCount - 1}
+                  onClick={() => setSlideIndex((s) => Math.min(slideCount - 1, s + 1))}
+                  aria-label="Next agent slide"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg text-text-lm dark:text-text disabled:opacity-40 cursor-pointer"
                 >
-                  <ChevronRight className="w-3.5 h-3.5" />
+                  <ChevronRight className="h-4 w-4" />
                 </button>
               </div>
             </div>
 
-            {/* 3-Card Carousel Grid matching PulseOps Agent Cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {visibleSlice.map((agent, idx) => {
+              {visibleSlots.map((agent) => {
                 const isSelected = selectedAgent?.id === agent.id;
-                const grad = TILE_GRADIENTS[(safeSlide * 3 + idx) % TILE_GRADIENTS.length];
                 return (
-                  <button
+                  <div
                     key={agent.id}
-                    type="button"
                     onClick={() => setSelectedAgentId(agent.id)}
-                    className={`text-left rounded-2xl border p-5 transition-all flex flex-col justify-between gap-5 cursor-pointer ${
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') setSelectedAgentId(agent.id);
+                    }}
+                    className={`rounded-2xl border-2 p-5 text-left transition-all cursor-pointer bg-bg-light-lm dark:bg-bg ${
                       isSelected
-                        ? 'border-sky-500/60 bg-[var(--cg-elevated)]/60 ring-1 ring-sky-500/20'
-                        : 'border-[var(--cg-border)] bg-[var(--cg-surface)] hover:border-[var(--cg-border-strong)]'
+                        ? 'border-[#0056D2] shadow-md shadow-[#0056D2]/15'
+                        : 'border-border-lm dark:border-border hover:border-[#0056D2]/50'
                     }`}
                   >
-                    <div className="space-y-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div
-                            className={`w-11 h-11 rounded-xl bg-gradient-to-br ${grad} flex items-center justify-center text-white shrink-0 shadow-md`}
-                          >
-                            <Bot className="w-5 h-5" />
-                          </div>
-                          <div className="min-w-0">
-                            <h2 className="text-sm font-bold text-[var(--cg-ink)] truncate">
-                              {agent.name}
-                            </h2>
-                            <div className="text-[11px] font-mono text-[var(--cg-muted)]">
-                              {agent.status}
-                            </div>
-                          </div>
-                        </div>
-                        {isSelected && (
-                          <span className="px-2 py-0.5 rounded border border-[var(--cg-border-strong)] bg-[var(--cg-bg)] text-[10px] font-mono uppercase text-[var(--cg-ink)]">
-                            SELECTED
-                          </span>
-                        )}
-                      </div>
-
-                      <p className="text-xs text-[var(--cg-secondary)] line-clamp-2 leading-relaxed">
-                        {agent.description}
-                      </p>
-                    </div>
-
-                    <div className="pt-3 border-t border-[var(--cg-border)] flex items-center justify-between">
-                      <div className="flex -space-x-1.5">
-                        {agent.tools.slice(0, 5).map((t, i) => (
-                          <span
-                            key={t.id}
-                            title={t.name}
-                            className={`w-6 h-6 rounded-full border border-[var(--cg-surface)] flex items-center justify-center text-[10px] text-white ${
-                              i % 2 === 0 ? 'bg-sky-600' : 'bg-rose-600'
-                            }`}
-                          >
-                            <Wrench className="w-3 h-3" />
-                          </span>
-                        ))}
-                      </div>
-                      <span className="text-xs font-mono text-[var(--cg-muted)]">
-                        {agent.tools.length} tools
+                    <div className="flex items-start justify-between gap-3">
+                      <AgentGlyph agentName={agent.name} size="md" />
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-mono font-semibold uppercase ${
+                          isSelected
+                            ? 'bg-[#0056D2] text-white'
+                            : 'bg-bg-lm dark:bg-bg-light text-text-muted-lm dark:text-text-muted'
+                        }`}
+                      >
+                        {isSelected ? 'Selected' : agent.category}
                       </span>
                     </div>
-                  </button>
+                    <h3 className="mt-4 text-base font-semibold text-text-lm dark:text-text truncate">
+                      {agent.name}
+                    </h3>
+                    <p className="mt-1 text-xs text-text-muted-lm dark:text-text-muted line-clamp-2 min-h-[2rem]">
+                      {agent.description}
+                    </p>
+                    <div className="mt-4 flex items-center justify-between text-xs font-mono text-text-muted-lm dark:text-text-muted pt-3 border-t border-border-lm/60 dark:border-border">
+                      <span>{agent.tools.length} tools</span>
+                      <span className="text-success-lm dark:text-success font-semibold">
+                        {agent.metrics.successRate}% ok
+                      </span>
+                    </div>
+                  </div>
                 );
               })}
             </div>
+          </div>
 
-            {/* Bottom Capabilities & API Permissions Panel matching screenshot */}
-            {selectedAgent && (
-              <section className="rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-6 space-y-5">
-                <div className="flex flex-wrap items-start justify-between gap-4">
+          {/* Bottom Capabilities Table for Selected Agent */}
+          {selectedAgent && (
+            <div className="rounded-2xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg p-6 shadow-xs space-y-5">
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex items-center gap-3.5">
+                  <AgentGlyph agentName={selectedAgent.name} size="lg" />
                   <div>
-                    <div className="text-[10px] font-mono uppercase tracking-widest text-sky-400">
-                      CAPABILITIES &amp; API PERMISSIONS
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h2 className="text-xl font-bold text-text-lm dark:text-text">
+                        {selectedAgent.name}
+                      </h2>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-bg-lm dark:bg-bg-light px-2.5 py-0.5 text-xs font-mono text-text-muted-lm dark:text-text-muted">
+                        <Wrench className="h-3 w-3" />
+                        {toolsForTable.length} capabilities
+                      </span>
                     </div>
-                    <h3 className="text-xl font-bold text-[var(--cg-ink)] mt-0.5">
-                      {selectedAgent.name} tools
-                    </h3>
-                    <p className="text-xs text-[var(--cg-secondary)] mt-1">
-                      Tools exposed to this agent. Configure the agent to edit prompts, credentials, and schedules.
+                    <p className="text-sm text-text-muted-lm dark:text-text-muted mt-0.5">
+                      {selectedAgent.role} · Model: {selectedAgent.model}
                     </p>
                   </div>
+                </div>
 
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <div className="inline-flex rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] p-0.5 text-xs">
-                      {(['all', 'connected'] as const).map((f) => (
-                        <button
-                          key={f}
-                          type="button"
-                          onClick={() => setToolFilter(f)}
-                          className={`px-3 py-1 rounded-md capitalize cursor-pointer ${
-                            toolFilter === f
-                              ? 'bg-[var(--cg-elevated)] text-[var(--cg-ink)]'
-                              : 'text-[var(--cg-secondary)]'
-                          }`}
-                        >
-                          {f === 'all' ? 'All tools' : 'Connected'}
-                        </button>
-                      ))}
-                    </div>
-
-                    <Link
-                      href={`/agents_and_tools/${selectedAgent.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--cg-btn-bg)] text-[var(--cg-btn-fg)] px-4 py-2 text-xs font-semibold shadow-sm hover:opacity-90"
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex rounded-lg border border-border-lm dark:border-border bg-bg-lm dark:bg-bg-light p-0.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setToolsScope('all')}
+                      className={`rounded-md px-3 py-1.5 font-medium cursor-pointer ${
+                        toolsScope === 'all'
+                          ? 'bg-bg-light-lm dark:bg-bg text-text-lm dark:text-text shadow-xs'
+                          : 'text-text-muted-lm dark:text-text-muted'
+                      }`}
                     >
-                      <Settings className="w-3.5 h-3.5" />
-                      <span>Configure agent</span>
-                    </Link>
+                      All tools
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setToolsScope('connected')}
+                      className={`rounded-md px-3 py-1.5 font-medium cursor-pointer ${
+                        toolsScope === 'connected'
+                          ? 'bg-bg-light-lm dark:bg-bg text-text-lm dark:text-text shadow-xs'
+                          : 'text-text-muted-lm dark:text-text-muted'
+                      }`}
+                    >
+                      Autonomous
+                    </button>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => router.push(`/agents_and_tools/${selectedAgent.id}`)}
+                    className="inline-flex h-10 items-center gap-2 rounded-[4px] border-2 border-border dark:border-highlight-lm bg-[linear-gradient(180deg,var(--color-bg)_0%,var(--color-bg-dark)_100%)] px-4 text-sm font-medium text-text shadow-sm hover:opacity-90 dark:bg-[linear-gradient(180deg,var(--color-bg-light-lm)_0%,var(--color-bg-dark-lm)_100%)] dark:text-text-lm cursor-pointer"
+                  >
+                    <Settings className="h-4 w-4" />
+                    <span>Configure agent</span>
+                  </button>
                 </div>
+              </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {selectedAgent.tools.map((tool) => {
-                    const runRes = toolOutputs[tool.id];
-                    return (
-                      <div
-                        key={tool.id}
-                        className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-bg)] p-4 space-y-2.5"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div>
-                            <div className="font-mono text-xs font-bold text-[var(--cg-ink)]">
-                              {tool.name}
-                            </div>
-                            <div className="text-[11px] text-[var(--cg-secondary)] mt-0.5">
-                              {tool.description}
-                            </div>
-                          </div>
-                          <span
-                            className={`px-2 py-0.5 rounded font-mono text-[10px] uppercase shrink-0 ${
-                              tool.scope === 'guarded'
-                                ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
-                                : tool.scope === 'write'
-                                  ? 'bg-sky-500/15 text-sky-400 border border-sky-500/30'
-                                  : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                            }`}
-                          >
-                            {tool.scope}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center justify-between pt-2 border-t border-[var(--cg-border)]">
-                          <Link
-                            href={`/agents_and_tools/${selectedAgent.id}`}
-                            className="text-[11px] font-mono text-[var(--cg-muted)] hover:text-[var(--cg-ink)]"
-                          >
-                            Open {selectedAgent.name} →
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() => handleQuickRunTool(selectedAgent, tool)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--cg-border)] bg-[var(--cg-surface)] text-[11px] font-semibold text-emerald-400 hover:border-emerald-500/50 cursor-pointer"
-                          >
-                            <Play className="w-3 h-3" />
-                            <span>Test Tool</span>
-                          </button>
-                        </div>
-
-                        {runRes && (
-                          <pre className="p-2 rounded-lg bg-black/50 border border-[var(--cg-border)] font-mono text-[10px] text-emerald-300 overflow-x-auto">
-                            {JSON.stringify({ ms: runRes.ms, output: runRes.output }, null, 2)}
-                          </pre>
-                        )}
-                      </div>
-                    );
-                  })}
+              {testRunOut && (
+                <div className="rounded-xl border border-primary-lm/40 dark:border-primary/40 bg-primary-lm/10 dark:bg-primary/10 p-4 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-mono">
+                    <span className="font-semibold text-primary-lm dark:text-primary">
+                      Live Tool Output · {testRunOut.toolName} ({testRunOut.latencyMs}ms)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setTestRunOut(null)}
+                      className="text-text-muted-lm dark:text-text-muted hover:underline"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                  <pre className="text-xs font-mono text-text-lm dark:text-text overflow-x-auto max-h-40 whitespace-pre-wrap">
+                    {JSON.stringify(testRunOut.output, null, 2)}
+                  </pre>
                 </div>
-              </section>
-            )}
-          </>
-        )}
-      </div>
+              )}
+
+              <div className="overflow-hidden rounded-xl border border-border-lm/70 dark:border-border">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[640px] text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-border-lm/70 dark:border-border bg-bg-lm dark:bg-bg-light text-[11px] font-semibold uppercase tracking-wider text-text-muted-lm dark:text-text-muted">
+                        <th className="px-4 py-3">Tool name</th>
+                        <th className="px-4 py-3">Description</th>
+                        <th className="px-4 py-3">Scope</th>
+                        <th className="px-4 py-3 text-right">Test</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border-lm/50 dark:divide-border">
+                      {shownTools.map((tool) => (
+                        <tr key={tool.id} className="hover:bg-bg-lm/60 dark:hover:bg-bg-light/50">
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-2.5">
+                              <ToolBrandIcon toolName={tool.name} size={28} />
+                              <span className="font-semibold text-text-lm dark:text-text font-mono text-xs">
+                                {tool.name}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-xs text-text-muted-lm dark:text-text-muted max-w-md">
+                            {tool.description}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span
+                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-mono font-semibold uppercase ${
+                                tool.scope === 'guarded'
+                                  ? 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30'
+                                  : tool.scope === 'write'
+                                    ? 'bg-blue-500/15 text-[#0056D2] dark:text-sky-300 border border-blue-500/30'
+                                    : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
+                              }`}
+                            >
+                              {tool.scope}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleRunToolTest(tool)}
+                              className="inline-flex items-center gap-1 rounded-md border border-border-lm dark:border-border bg-bg-lm dark:bg-bg-light px-2.5 py-1 text-xs font-medium text-text-lm dark:text-text hover:border-[#0056D2] cursor-pointer"
+                            >
+                              <Play className="h-3 w-3 text-[#0056D2] dark:text-primary" />
+                              <span>Run</span>
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {toolsForTable.length > 6 && (
+                <button
+                  type="button"
+                  onClick={() => setToolsExpanded((v) => !v)}
+                  className="text-xs font-semibold text-[#0056D2] dark:text-primary hover:underline cursor-pointer"
+                >
+                  {toolsExpanded
+                    ? 'Show fewer tools'
+                    : `Show all ${toolsForTable.length} tools (+${toolsForTable.length - 6} more)`}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </AppShell>
   );
 }

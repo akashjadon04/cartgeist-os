@@ -80,17 +80,17 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
   return (
     <AppShell hideHeaderTitle>
       <div className="space-y-4">
-        {/* Chat Subheader matching exact Back / New Chat / Share Chat / Show Agents bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--cg-border)]">
+        {/* Chat Subheader */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border-lm dark:border-border">
           <div className="flex items-center gap-2">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-surface)] text-xs font-medium text-[var(--cg-ink)] hover:bg-[var(--cg-elevated)]"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg-light text-xs font-medium hover:border-[#0056D2]"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back</span>
             </Link>
-            <h1 className="text-sm sm:text-base font-bold text-[var(--cg-ink)] truncate max-w-md">
+            <h1 className="text-sm sm:text-base font-bold text-text-lm dark:text-text truncate max-w-md">
               {activeThread?.title || 'Operator Chat'}
             </h1>
           </div>
@@ -100,7 +100,7 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
               <button
                 type="button"
                 onClick={handleOpenShare}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-surface)] text-xs font-medium text-[var(--cg-ink)] hover:bg-[var(--cg-elevated)] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg-light text-xs font-medium hover:border-[#0056D2] cursor-pointer"
               >
                 <Share2 className="w-3.5 h-3.5" />
                 <span>Share Chat</span>
@@ -109,7 +109,7 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
             <button
               type="button"
               onClick={() => setShowAgentsDrawer((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-surface)] text-xs font-medium text-[var(--cg-ink)] hover:bg-[var(--cg-elevated)] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg-light text-xs font-medium hover:border-[#0056D2] cursor-pointer"
             >
               <PanelRight className="w-3.5 h-3.5" />
               <span>{showAgentsDrawer ? 'Hide Agents' : 'Show Agents'}</span>
@@ -119,11 +119,11 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* Left Thread List */}
-          <aside className="lg:col-span-3 rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-3 space-y-2.5">
+          <aside className="lg:col-span-3 rounded-xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg p-3 space-y-2.5">
             <button
               type="button"
               onClick={handleNewChat}
-              className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--cg-border-strong)] bg-[var(--cg-bg)] px-3 py-2 text-xs font-semibold text-[var(--cg-ink)] hover:bg-[var(--cg-elevated)] cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0056D2] hover:bg-[#0044A8] px-3 py-2 text-xs font-semibold text-white cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>New Chat</span>
@@ -136,14 +136,16 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
                   <Link
                     key={t.id}
                     href={`/chat/${t.id}`}
-                    className={`block p-2.5 rounded-xl border transition-colors ${
+                    className={`block p-2.5 rounded-lg border transition-colors ${
                       selected
-                        ? 'border-[var(--cg-border-strong)] bg-[var(--cg-elevated)]'
-                        : 'border-transparent hover:bg-[var(--cg-elevated)]/50'
+                        ? 'border-[#0056D2] bg-bg-lm dark:bg-bg-light'
+                        : 'border-transparent hover:bg-bg-lm/60 dark:hover:bg-bg-light/60'
                     }`}
                   >
-                    <div className="text-xs font-semibold text-[var(--cg-ink)] truncate">{t.title}</div>
-                    <div className="flex items-center justify-between text-[10px] font-mono text-[var(--cg-muted)] mt-1">
+                    <div className="text-xs font-semibold text-text-lm dark:text-text truncate">
+                      {t.title}
+                    </div>
+                    <div className="flex items-center justify-between text-[10px] font-mono text-text-muted-lm dark:text-text-muted mt-1">
                       <span>{t.messages.length} msgs</span>
                       <span>{formatRelativeTime(t.updatedAt)}</span>
                     </div>
@@ -155,13 +157,13 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
 
           {/* Center Messages + Bottom Prompt Composer */}
           <div className={`${showAgentsDrawer ? 'lg:col-span-6' : 'lg:col-span-9'} space-y-4`}>
-            <div className="rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 sm:p-5 min-h-[420px] max-h-[580px] overflow-y-auto space-y-4">
+            <div className="rounded-xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg p-4 sm:p-5 min-h-[420px] max-h-[580px] overflow-y-auto space-y-4">
               {!activeThread || activeThread.messages.length === 0 ? (
                 <div className="py-16 text-center space-y-2">
-                  <div className="text-sm font-bold text-[var(--cg-ink)]">
+                  <div className="text-sm font-bold text-text-lm dark:text-text">
                     Start an Orchestrated Session
                   </div>
-                  <p className="text-xs text-[var(--cg-secondary)] max-w-md mx-auto">
+                  <p className="text-xs text-text-muted-lm dark:text-text-muted max-w-md mx-auto">
                     Ask a direct question (&quot;2 + 2&quot;), inspect Shopify SKUs, or test a $185 refund HITL gate.
                   </p>
                 </div>
@@ -173,8 +175,8 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
                       key={msg.id}
                       className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
                     >
-                      <div className="flex items-center gap-2 mb-1 text-[10px] font-mono uppercase tracking-wider text-[var(--cg-muted)]">
-                        <span className={isUser ? 'text-sky-400' : 'text-emerald-400'}>
+                      <div className="flex items-center gap-2 mb-1 text-[10px] font-mono uppercase tracking-wider text-text-muted-lm dark:text-text-muted">
+                        <span className={isUser ? 'text-[#0056D2] dark:text-sky-400' : 'text-emerald-600 dark:text-emerald-400'}>
                           {isUser ? snapshot.profile.name : msg.agentName || 'ASSISTANT'}
                         </span>
                         <span>·</span>
@@ -182,12 +184,12 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
                       </div>
 
                       <div
-                        className={`max-w-[90%] rounded-2xl p-3.5 border text-sm ${
+                        className={`max-w-[90%] rounded-xl p-3.5 border text-sm ${
                           isUser
-                            ? 'bg-[var(--cg-elevated)] border-[var(--cg-border-strong)] text-[var(--cg-ink)]'
+                            ? 'bg-[#0056D2]/10 dark:bg-bg-light border-[#0056D2]/30 text-text-lm dark:text-text'
                             : msg.guardrailFlag?.blocked
-                              ? 'bg-rose-950/30 border-rose-500/40 text-rose-100'
-                              : 'bg-[var(--cg-bg)] border-[var(--cg-border)] text-[var(--cg-ink)]'
+                              ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-500/40 text-rose-900 dark:text-rose-100'
+                              : 'bg-bg-lm dark:bg-bg-dark border-border-lm dark:border-border text-text-lm dark:text-text'
                         }`}
                       >
                         {isUser ? (
@@ -199,8 +201,8 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
                         )}
 
                         {msg.hitlRequestId && (
-                          <div className="mt-3 pt-2.5 border-t border-[var(--cg-border)] flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1 text-[11px] font-mono text-amber-400">
+                          <div className="mt-3 pt-2.5 border-t border-border-lm dark:border-border flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-mono text-amber-600 dark:text-amber-400">
                               <ShieldAlert className="w-3.5 h-3.5" />
                               <span>Paused: {msg.hitlRequestId}</span>
                             </span>
@@ -229,19 +231,19 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
 
           {/* Right Drawer: Agents & Tool Call HMAC Proofs */}
           {showAgentsDrawer && (
-            <aside className="lg:col-span-3 rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 space-y-3">
+            <aside className="lg:col-span-3 rounded-xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
-                  <Terminal className="w-4 h-4 text-emerald-400" />
-                  <h2 className="text-xs font-bold text-[var(--cg-ink)]">Agents &amp; Tool Calls</h2>
+                  <Terminal className="w-4 h-4 text-[#0056D2] dark:text-primary" />
+                  <h2 className="text-xs font-bold text-text-lm dark:text-text">Agents &amp; Tool Calls</h2>
                 </div>
-                <span className="px-2 py-0.5 rounded-full bg-[var(--cg-elevated)] border border-[var(--cg-border)] text-[10px] font-mono font-semibold text-[var(--cg-ink)]">
+                <span className="px-2 py-0.5 rounded-full bg-bg-lm dark:bg-bg-light border border-border-lm dark:border-border text-[10px] font-mono font-semibold">
                   {allToolCalls.length}
                 </span>
               </div>
 
               {allToolCalls.length === 0 ? (
-                <div className="p-4 rounded-xl border border-dashed border-[var(--cg-border)] text-xs text-[var(--cg-secondary)] leading-relaxed">
+                <div className="p-4 rounded-xl border border-dashed border-border-lm dark:border-border text-xs text-text-muted-lm dark:text-text-muted leading-relaxed">
                   No specialist tools called yet. Math/general queries bypass tools cleanly.
                 </div>
               ) : (
@@ -249,34 +251,34 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
                   {allToolCalls.map((tc) => (
                     <div
                       key={tc.id}
-                      className="p-3 rounded-xl border border-[var(--cg-border)] bg-[var(--cg-bg)] space-y-2"
+                      className="p-3 rounded-xl border border-border-lm dark:border-border bg-bg-lm dark:bg-bg-light space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[var(--cg-ink)] truncate">
+                        <span className="text-xs font-bold text-text-lm dark:text-text truncate">
                           {tc.agentName}
                         </span>
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold uppercase bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
                           {tc.status}
                         </span>
                       </div>
 
                       <div className="flex items-center justify-between text-[11px] font-mono">
-                        <span className="text-sky-400 truncate">{tc.toolName}</span>
-                        <span className="text-[var(--cg-muted)]">
+                        <span className="text-[#0056D2] dark:text-sky-400 truncate">{tc.toolName}</span>
+                        <span className="text-text-muted-lm dark:text-text-muted">
                           {tc.scope} · {tc.latencyMs}ms
                         </span>
                       </div>
 
                       <details className="text-[11px]">
-                        <summary className="cursor-pointer font-mono text-[var(--cg-secondary)] hover:text-[var(--cg-ink)]">
+                        <summary className="cursor-pointer font-mono text-text-muted-lm dark:text-text-muted hover:text-text-lm dark:hover:text-text">
                           JSON Input / Output
                         </summary>
-                        <pre className="mt-1.5 p-2 rounded-lg bg-[var(--cg-surface)] border border-[var(--cg-border)] text-[10px] overflow-x-auto text-[var(--cg-ink)]">
+                        <pre className="mt-1.5 p-2 rounded-lg bg-bg-light-lm dark:bg-bg-dark border border-border-lm dark:border-border text-[10px] overflow-x-auto">
                           {JSON.stringify({ input: tc.input, output: tc.output }, null, 2)}
                         </pre>
                       </details>
 
-                      <div className="text-[10px] font-mono text-[var(--cg-muted)] truncate">
+                      <div className="text-[10px] font-mono text-text-muted-lm dark:text-text-muted truncate">
                         HMAC: {tc.hmacDigest.slice(0, 18)}…
                       </div>
                     </div>
@@ -290,25 +292,19 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
 
       {/* Share Chat Modal */}
       {shareModalOpen && shareToken && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75">
-          <div className="w-full max-w-md rounded-2xl bg-[var(--cg-surface)] border border-[var(--cg-border)] p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-xl bg-bg-light-lm dark:bg-bg border border-border-lm dark:border-border p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-[var(--cg-ink)]">Share Read-Only Thread</h3>
-              <button
-                type="button"
-                onClick={() => setShareModalOpen(false)}
-                className="p-1 text-[var(--cg-secondary)] hover:text-[var(--cg-ink)] cursor-pointer"
-              >
+              <h3 className="text-base font-bold">Share Read-Only Thread</h3>
+              <button type="button" onClick={() => setShareModalOpen(false)} className="cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <p className="text-xs text-[var(--cg-secondary)]">
+            <p className="text-xs text-text-muted-lm dark:text-text-muted">
               Anyone with this link can inspect the read-only transcript and tool call HMAC receipts.
             </p>
-            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[var(--cg-bg)] border border-[var(--cg-border)]">
-              <code className="flex-1 text-xs font-mono text-[var(--cg-ink)] truncate">
-                {`/shared/chat/${shareToken}`}
-              </code>
+            <div className="flex items-center gap-2 p-2.5 rounded-lg bg-bg-lm dark:bg-bg-light border border-border-lm dark:border-border">
+              <code className="flex-1 text-xs font-mono truncate">{`/shared/chat/${shareToken}`}</code>
               <button
                 type="button"
                 onClick={() => {
@@ -317,16 +313,16 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
                   setCopied(true);
                   setTimeout(() => setCopied(false), 1800);
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--cg-btn-bg)] text-[var(--cg-btn-fg)] text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#0056D2] text-white text-xs font-semibold cursor-pointer"
               >
                 {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copied ? 'Copied' : 'Copy'}</span>
               </button>
             </div>
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex justify-end">
               <Link
                 href={`/shared/chat/${shareToken}`}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-500 text-zinc-950 text-xs font-bold hover:bg-emerald-400"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0056D2] text-white text-xs font-semibold"
               >
                 <span>Open Shared View</span>
                 <ExternalLink className="w-3.5 h-3.5" />

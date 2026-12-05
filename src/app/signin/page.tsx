@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
-import { CartGeistLogoMark } from '@/components/AppIcons';
+import { CartGeistLogoMark, SignInArtworkSvg } from '@/components/AppIcons';
 import { useWorkspace } from '@/components/WorkspaceProvider';
 
 export default function SignInPage() {
@@ -29,136 +29,113 @@ export default function SignInPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f4f4f5] dark:bg-[#09090b] flex flex-col items-center justify-center p-4 sm:p-8">
-      <div className="w-full max-w-[920px] rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 shadow-2xl grid grid-cols-1 md:grid-cols-2 bg-white">
-        {/* Left Clean Light Card matching exact Sign In layout */}
-        <div className="p-8 sm:p-10 bg-white text-zinc-900 flex flex-col justify-center space-y-5">
-          <Link href="/" className="inline-flex items-center gap-2.5 w-fit">
-            <CartGeistLogoMark size={28} />
-            <span className="text-lg font-bold tracking-tight text-zinc-950">CartGeist OS</span>
-          </Link>
+    <div className="min-h-screen bg-gray-100 flex items-center justify-center px-4 py-8 sm:p-6 md:p-4 font-generalSans">
+      <div className="w-full max-w-6xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden">
+        <div className="flex flex-col md:flex-row min-h-[600px]">
+          {/* Left Side - OG SignIn Form */}
+          <div className="w-full flex-1 p-6 sm:p-8 lg:p-12 flex flex-col justify-center bg-white text-slate-900">
+            <div className="max-w-md mx-auto w-full">
+              {/* Brand */}
+              <Link href="/" className="mb-8 flex items-center gap-3 w-fit">
+                <div className="w-8 h-8 rounded-md flex items-center justify-center shrink-0">
+                  <CartGeistLogoMark size={28} />
+                </div>
+                <div className="font-generalSans font-semibold text-2xl text-slate-900">CartGeist OS</div>
+              </Link>
 
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-950">Welcome Back</h1>
-            <p className="text-xs text-zinc-500 mt-1">
-              Sign in to continue to Akash Jadon&apos;s CartGeist Operator Console
-            </p>
-          </div>
+              {/* Heading */}
+              <div className="mb-7">
+                <h1 className="text-2xl font-semibold font-generalSans text-slate-900 mb-2">
+                  Welcome Back
+                </h1>
+                <p className="text-gray-600 text-sm">
+                  Sign in to continue to Akash Jadon&apos;s CartGeist OS Workspace
+                </p>
+              </div>
 
-          <div className="space-y-1.5">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={handleSandbox}
-              className="w-full rounded-lg bg-[#2e8555] hover:bg-[#256f46] px-4 py-2.5 text-sm font-semibold text-white transition-colors disabled:opacity-60 cursor-pointer"
-            >
-              Launch Operator Sandbox (Akash Jadon)
-            </button>
-            <p className="text-center text-[11px] text-zinc-500">
-              Single-operator interactive workspace · No API key required
-            </p>
-          </div>
+              <form onSubmit={handleSubmit} className="space-y-5">
+                <div>
+                  <label htmlFor="email" className="text-sm text-slate-900 font-bold mb-2 block">
+                    Email
+                  </label>
+                  <input
+                    id="email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="akash@akashworks.online"
+                    className="w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0056D2]/30"
+                  />
+                </div>
 
-          <form onSubmit={handleSubmit} className="space-y-3.5">
-            <div>
-              <label className="block text-xs font-semibold text-zinc-800 mb-1">Email</label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="akash@akashworks.online"
-                className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-zinc-900"
-              />
-            </div>
+                <div>
+                  <div className="flex justify-between items-center mb-2">
+                    <label htmlFor="password" className="text-sm font-bold text-slate-900">
+                      Password
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setPassword('operator-sandbox-2026')}
+                      className="text-xs text-gray-600 hover:text-gray-900 cursor-pointer"
+                    >
+                      Use Sandbox Credentials
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <input
+                      id="password"
+                      type={showPw ? 'text' : 'password'}
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Enter your password"
+                      className="w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2.5 pr-10 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0056D2]/30"
+                    />
+                    <button
+                      type="button"
+                      aria-label={showPw ? 'Hide password' : 'Show password'}
+                      onClick={() => setShowPw((v) => !v)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-900 cursor-pointer"
+                    >
+                      {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
 
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-semibold text-zinc-800">Password</label>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="w-full bg-[#111119] hover:bg-blue-800 text-white py-3 rounded-lg font-medium transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  {busy ? 'Signing in...' : 'Sign In'}
+                </button>
+
                 <button
                   type="button"
-                  onClick={() => setPassword('operator-sandbox-2026')}
-                  className="text-[11px] text-zinc-500 hover:text-zinc-900 cursor-pointer"
+                  disabled={busy}
+                  onClick={handleSandbox}
+                  className="w-full rounded-lg border border-[#0056D2]/30 bg-blue-50 hover:bg-blue-100 py-2.5 text-sm font-semibold text-[#0056D2] transition-colors cursor-pointer"
                 >
-                  Use Sandbox Key
+                  Launch Operator Sandbox (Akash Jadon)
                 </button>
-              </div>
-              <div className="relative">
-                <input
-                  type={showPw ? 'text' : 'password'}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2 pr-10 text-sm text-zinc-900 focus:outline-none focus:border-zinc-900"
-                />
-                <button
-                  type="button"
-                  aria-label={showPw ? 'Hide password' : 'Show password'}
-                  onClick={() => setShowPw((v) => !v)}
-                  className="absolute right-2.5 top-2.5 text-zinc-500 hover:text-zinc-900 cursor-pointer"
-                >
-                  {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
+              </form>
+
+              <div className="mt-6 text-center text-sm">
+                <span className="text-gray-600">Don&apos;t have an account? </span>
+                <Link href="/signup" className="text-slate-900 font-medium hover:underline">
+                  Sign up
+                </Link>
               </div>
             </div>
+          </div>
 
-            <button
-              type="submit"
-              disabled={busy}
-              className="w-full rounded-lg bg-zinc-950 hover:bg-zinc-800 px-4 py-2.5 text-sm font-semibold text-white transition-colors cursor-pointer"
-            >
-              Sign In
-            </button>
-          </form>
-
-          <p className="text-center text-xs text-zinc-500">
-            Don&apos;t have an account?{' '}
-            <Link href="/signup" className="font-semibold text-zinc-900 hover:underline">
-              Sign up
-            </Link>
-          </p>
-        </div>
-
-        {/* Right Deep Obsidian-Emerald Showcase Card */}
-        <div className="relative hidden md:flex items-center justify-center p-8 bg-gradient-to-br from-[#07111e] via-[#0a1929] to-[#0a2e22] overflow-hidden">
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 opacity-20"
-            style={{
-              backgroundImage:
-                'linear-gradient(to right, rgba(255,255,255,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.08) 1px, transparent 1px)',
-              backgroundSize: '42px 42px',
-            }}
-          />
-          <div className="relative z-10 w-full max-w-[330px] rounded-2xl border border-white/10 bg-[#0b1623]/85 backdrop-blur-sm p-6 shadow-2xl space-y-5">
-            <div>
-              <div className="text-xl font-bold text-white tracking-tight">CartGeist OS</div>
-              <div className="text-xs text-zinc-400 mt-1">
-                Autonomous Commerce &amp; Scoped MCP Agent Platform
-              </div>
-            </div>
-
-            <svg viewBox="0 0 260 110" className="w-full h-24" fill="none" aria-hidden="true">
-              <path
-                d="M6 62 H66 L88 18 L122 96 L152 46 H244"
-                stroke="#38bdf8"
-                strokeWidth="4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <circle cx="244" cy="46" r="7" fill="#34d399" />
-            </svg>
-
-            <div className="text-[11px] font-mono text-emerald-400">
-              Architected by Akash Jadon · akashworks.online
-            </div>
+          {/* Right Side - Architectural Indigo Vector Showcase */}
+          <div className="relative hidden md:block md:flex-1 overflow-hidden">
+            <SignInArtworkSvg />
           </div>
         </div>
       </div>
-
-      <footer className="mt-5 text-[11px] font-mono text-zinc-500">
-        MIT License · Copyright (c) 2026 Akash Jadon · https://akashworks.online
-      </footer>
     </div>
   );
 }

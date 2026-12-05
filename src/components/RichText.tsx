@@ -7,7 +7,7 @@ function renderInline(line: string) {
   return tokens.map((tok, i) => {
     if (tok.startsWith('**') && tok.endsWith('**')) {
       return (
-        <strong key={i} className="font-semibold text-[var(--cg-ink)]">
+        <strong key={i} className="font-semibold text-text-lm dark:text-text">
           {tok.slice(2, -2)}
         </strong>
       );
@@ -16,7 +16,7 @@ function renderInline(line: string) {
       return (
         <code
           key={i}
-          className="px-1.5 py-0.5 rounded bg-[var(--cg-elevated)] border border-[var(--cg-border)] font-mono text-[11.5px] text-[var(--cg-ink)]"
+          className="px-1.5 py-0.5 rounded bg-bg-lm dark:bg-bg-light border border-border-lm dark:border-border font-mono text-[11.5px] text-text-lm dark:text-text"
         >
           {tok.slice(1, -1)}
         </code>
@@ -29,7 +29,7 @@ function renderInline(line: string) {
 export function RichText({ content }: { content: string }) {
   const lines = content.split('\n');
   return (
-    <div className="space-y-1.5 text-[13.5px] leading-relaxed text-[var(--cg-secondary)]">
+    <div className="space-y-1.5 text-[13.5px] leading-relaxed text-text-muted-lm dark:text-text-muted">
       {lines.map((raw, idx) => {
         const line = raw.trimEnd();
         if (!line.trim()) {
@@ -37,7 +37,7 @@ export function RichText({ content }: { content: string }) {
         }
         if (line.startsWith('### ')) {
           return (
-            <h4 key={idx} className="text-sm font-semibold text-[var(--cg-ink)] pt-1">
+            <h4 key={idx} className="text-sm font-semibold text-text-lm dark:text-text pt-1">
               {renderInline(line.slice(4))}
             </h4>
           );
@@ -45,7 +45,7 @@ export function RichText({ content }: { content: string }) {
         if (line.startsWith('- ')) {
           return (
             <div key={idx} className="flex items-start gap-2 pl-1">
-              <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[var(--cg-emerald)] shrink-0" />
+              <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[#0056D2] dark:bg-primary shrink-0" />
               <div className="flex-1 min-w-0 break-words">{renderInline(line.slice(2))}</div>
             </div>
           );

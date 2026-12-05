@@ -22,18 +22,18 @@ export default function SharedChatPage({
     null;
 
   return (
-    <div className="min-h-screen bg-[var(--cg-bg)] text-[var(--cg-ink)]">
-      <header className="h-16 px-4 sm:px-8 border-b border-[var(--cg-border)] bg-[var(--cg-surface)] flex items-center justify-between">
+    <div className="min-h-screen bg-bg-dark-lm dark:bg-bg-dark text-text-lm dark:text-text font-generalSans">
+      <header className="h-16 px-4 sm:px-8 border-b border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2.5">
           <CartGeistLogoMark size={28} />
           <div>
             <div className="text-sm font-semibold">CartGeist OS · Shared Transcript</div>
-            <div className="text-[11px] font-mono text-[var(--cg-muted)]">READ-ONLY AUDIT VIEW</div>
+            <div className="text-[11px] font-mono text-text-muted-lm dark:text-text-muted">READ-ONLY AUDIT VIEW</div>
           </div>
         </Link>
         <Link
           href="/chat"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] text-xs font-semibold text-[var(--cg-ink)] hover:border-[var(--cg-border-strong)]"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-lm dark:border-border bg-bg-lm dark:bg-bg-light text-xs font-semibold hover:border-[#0056D2]"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Open Operator Chat</span>
@@ -42,28 +42,28 @@ export default function SharedChatPage({
 
       <main className="max-w-3xl mx-auto p-4 sm:p-8 space-y-5">
         {!thread ? (
-          <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-8 text-center space-y-3">
+          <div className="rounded-xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg p-8 text-center space-y-3">
             <h1 className="text-lg font-semibold">Shared Thread Not Found</h1>
-            <p className="text-xs text-[var(--cg-secondary)]">
+            <p className="text-xs text-text-muted-lm dark:text-text-muted">
               No conversation matched token <code className="font-mono">{token}</code> in this workspace.
             </p>
             <Link
               href="/chat"
-              className="inline-block px-4 py-2 rounded-lg bg-[var(--cg-btn-bg)] text-[var(--cg-btn-fg)] text-xs font-semibold"
+              className="inline-block px-4 py-2 rounded-lg bg-[#0056D2] text-white text-xs font-semibold"
             >
               Return to Chat Workspace
             </Link>
           </div>
         ) : (
-          <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-6 space-y-5">
-            <div className="border-b border-[var(--cg-border)] pb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="rounded-xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg p-6 space-y-5">
+            <div className="border-b border-border-lm dark:border-border pb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h1 className="text-lg font-semibold text-[var(--cg-ink)]">{thread.title}</h1>
-                <div className="text-xs font-mono text-[var(--cg-muted)] mt-1">
+                <h1 className="text-lg font-semibold">{thread.title}</h1>
+                <div className="text-xs font-mono text-text-muted-lm dark:text-text-muted mt-1">
                   Model: {thread.model} · Token: {token}
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-mono">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-500/10 text-[#0056D2] dark:text-primary border border-blue-500/30 text-xs font-mono">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>Read-Only Snapshot</span>
               </span>
@@ -79,22 +79,22 @@ export default function SharedChatPage({
                       variant={isUser ? 'operator' : 'supervisor'}
                       size={32}
                     />
-                    <div className="flex-1 min-w-0 rounded-xl border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-3.5">
+                    <div className="flex-1 min-w-0 rounded-xl border border-border-lm dark:border-border bg-bg-lm dark:bg-bg-light p-3.5">
                       <div className="flex items-center justify-between gap-2 mb-1.5">
-                        <span className="text-xs font-semibold text-[var(--cg-ink)]">
+                        <span className="text-xs font-semibold">
                           {isUser ? 'Akash Jadon' : msg.agentName || 'CartGeist Supervisor'}
                         </span>
-                        <span className="text-[10px] font-mono text-[var(--cg-muted)]">
+                        <span className="text-[10px] font-mono text-text-muted-lm dark:text-text-muted">
                           {formatRelativeTime(msg.createdAt)}
                         </span>
                       </div>
                       <RichText content={msg.content} />
                       {msg.toolCalls && msg.toolCalls.length > 0 && (
-                        <div className="mt-2.5 pt-2 border-t border-[var(--cg-border)] flex flex-wrap gap-1.5">
+                        <div className="mt-2.5 pt-2 border-t border-border-lm dark:border-border flex flex-wrap gap-1.5">
                           {msg.toolCalls.map((tc) => (
                             <span
                               key={tc.id}
-                              className="px-2 py-0.5 rounded bg-[var(--cg-surface)] border border-[var(--cg-border)] text-[10px] font-mono text-emerald-400"
+                              className="px-2 py-0.5 rounded bg-bg-light-lm dark:bg-bg border border-border-lm dark:border-border text-[10px] font-mono text-[#0056D2] dark:text-primary"
                             >
                               {tc.toolName} ({tc.scope})
                             </span>

@@ -1,12 +1,11 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowUp,
   Bookmark,
   ChevronUp,
   Loader2,
-  Paperclip,
   Plus,
   Trash2,
   X,
@@ -15,9 +14,16 @@ import { SUPPORTED_MODELS } from '@/lib/catalog';
 import type { UploadedFileMeta } from '@/lib/types';
 import { useWorkspace } from './WorkspaceProvider';
 
+const TYPING_PROMPTS = [
+  'Analyze Shopify catalog products and launch a Q4 competitor report...',
+  'Issue $185 refund on Shopify order #CG-4812 and escalate for approval...',
+  'Sync VIP checkout leads into HubSpot CRM and notify Slack #ops...',
+  'Run SEO meta audit across active storefront pages...',
+];
+
 export function PromptBox({
   onSubmitPrompt,
-  placeholder = 'Command CartGeist Supervisor (e.g., "Check active Shopify products", "Issue $185 refund on #CG-4812", or "2 + 2")...',
+  placeholder,
   busy = false,
   initialModel,
 }: {
@@ -32,13 +38,42 @@ export function PromptBox({
 }) {
   const { snapshot, savePromptPreset, deleteSavedPrompt } = useWorkspace();
   const [prompt, setPrompt] = useState('');
+  const [focused, setFocused] = useState(false);
   const [model, setModel] = useState(
     initialModel || snapshot.profile.byokModel || 'cartgeist/supervisor-v2'
   );
   const [attachments, setAttachments] = useState<UploadedFileMeta[]>([]);
   const [uploading, setUploading] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const [savedMenuOpen, setSavedMenuOpen] = useState(false);
+  const [typedText, setTypedText] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Subtle OG TypingText effect for unfocused empty prompt box
+  useEffect(() => {
+    if (placeholder || prompt.trim() || focused) return;
+    let phraseIdx = 0;
+    let charIdx = 0;
+    let deleting = false;
+    const timer = setInterval(() => {
+      const target = TYPING_PROMPTS[phraseIdx];
+      if (!deleting) {
+        charIdx += 1;
+        setTypedText(target.slice(0, charIdx));
+        if (charIdx >= target.length) {
+          deleting = true;
+        }
+      } else {
+        charIdx = Math.max(0, charIdx - 2);
+        setTypedText(target.slice(0, charIdx));
+        if (charIdx === 0) {
+          deleting = false;
+          phraseIdx = (phraseIdx + 1) % TYPING_PROMPTS.length;
+        }
+      }
+    }, 55);
+    return () => clearInterval(timer);
+  }, [placeholder, prompt, focused]);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -68,16 +103,26 @@ export function PromptBox({
     await onSubmitPrompt({ prompt: clean, model, attachments: currentAttachments });
   };
 
+  const activeModel =
+    SUPPORTED_MODELS.find((m) => m.id === model) ?? SUPPORTED_MODELS[0];
+
   return (
-    <div className="relative">
+    <div className="relative w-full">
       <form
         onSubmit={handleSend}
-        className="rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] shadow-lg focus-within:border-[var(--cg-border-strong)] transition-colors"
+        className="w-full rounded-2xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg px-4 py-3.5 shadow-sm focus-within:border-[#0056D2] transition-colors"
       >
-        <div className="px-4 pt-3.5 pb-1">
+        <div className="relative min-h-[48px]">
+          {!prompt && !focused && (
+            <div className="pointer-events-none absolute inset-0 text-base text-text-muted-lm dark:text-text-muted leading-relaxed">
+              {placeholder || `${typedText}|`}
+            </div>
+          )}
           <textarea
             rows={2}
             value={prompt}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             onChange={(e) => setPrompt(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
@@ -85,33 +130,34 @@ export function PromptBox({
                 void handleSend();
               }
             }}
-            placeholder={placeholder}
-            className="w-full resize-none bg-transparent text-sm text-[var(--cg-ink)] placeholder:text-[var(--cg-muted)] focus:outline-none leading-relaxed"
+            placeholder={focused ? placeholder || 'Ask anything or run an automation...' : ''}
+            className="w-full resize-none bg-transparent p-0 text-base text-text-lm dark:text-text placeholder:text-text-muted-lm dark:placeholder:text-text-muted focus:outline-none leading-relaxed"
           />
-
-          {attachments.length > 0 && (
-            <div className="flex flex-wrap gap-2 mt-2">
-              {attachments.map((file) => (
-                <span
-                  key={file.id}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--cg-elevated)] border border-[var(--cg-border)] text-xs font-mono text-[var(--cg-ink)]"
-                >
-                  <span className="truncate max-w-[180px]">{file.name}</span>
-                  <button
-                    type="button"
-                    onClick={() => setAttachments((prev) => prev.filter((a) => a.id !== file.id))}
-                    className="text-[var(--cg-muted)] hover:text-rose-400"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
         </div>
 
-        <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
+        {attachments.length > 0 && (
+          <div className="flex flex-wrap gap-2 mt-2">
+            {attachments.map((file) => (
+              <span
+                key={file.id}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-bg-lm dark:bg-bg-light border border-border-lm dark:border-border text-xs font-mono text-text-lm dark:text-text"
+              >
+                <span className="truncate max-w-[180px]">{file.name}</span>
+                <button
+                  type="button"
+                  onClick={() => setAttachments((p) => p.filter((x) => x.id !== file.id))}
+                  className="text-text-muted-lm hover:text-danger-lm"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* Bottom Controls Bar matching OG PromptBox */}
+        <div className="flex items-center justify-between gap-2 mt-3">
+          <div className="flex items-center gap-1.5 relative">
             <input
               ref={fileInputRef}
               type="file"
@@ -121,113 +167,123 @@ export function PromptBox({
             />
             <button
               type="button"
-              aria-label="Prompt Actions & Attachments"
-              onClick={() => setMenuOpen((o) => !o)}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-[var(--cg-secondary)] hover:text-[var(--cg-ink)] hover:bg-[var(--cg-elevated)] transition-colors cursor-pointer"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+              aria-label="Attach files"
+              title="Upload CSV, PDF, Markdown, or JSON attachment"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-text-muted-lm dark:text-text-muted hover:bg-black/5 dark:hover:bg-white/10 hover:text-text-lm dark:hover:text-text cursor-pointer"
             >
-              {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+              {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-5 h-5" />}
             </button>
+
             <button
               type="button"
-              title="Saved Prompts"
-              onClick={() => setMenuOpen((o) => !o)}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs text-[var(--cg-secondary)] hover:text-[var(--cg-ink)] hover:bg-[var(--cg-elevated)] cursor-pointer"
+              onClick={() => setSavedMenuOpen((v) => !v)}
+              aria-label="Saved Prompt Presets"
+              title="Saved Prompt Presets"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-text-muted-lm dark:text-text-muted hover:bg-black/5 dark:hover:bg-white/10 hover:text-text-lm dark:hover:text-text cursor-pointer"
             >
-              <Bookmark className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Saved ({snapshot.savedPrompts.length})</span>
+              <Bookmark className="w-4 h-4" />
             </button>
+
+            {savedMenuOpen && (
+              <div className="absolute left-0 top-full mt-2 w-72 rounded-xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg-dark p-3 shadow-xl z-40 space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-mono uppercase text-text-muted-lm dark:text-text-muted">
+                  <span>Saved Presets ({snapshot.savedPrompts.length})</span>
+                  {prompt.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        savePromptPreset(prompt.trim().slice(0, 42), prompt.trim(), model);
+                        setSavedMenuOpen(false);
+                      }}
+                      className="text-primary-lm dark:text-primary font-semibold hover:underline"
+                    >
+                      + Save current
+                    </button>
+                  )}
+                </div>
+                <div className="max-h-40 overflow-y-auto space-y-1">
+                  {snapshot.savedPrompts.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-1 rounded-md px-2 py-1.5 text-xs hover:bg-bg-lm dark:hover:bg-bg-light"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPrompt(item.prompt);
+                          setSavedMenuOpen(false);
+                        }}
+                        className="flex-1 text-left truncate text-text-lm dark:text-text"
+                      >
+                        {item.title}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteSavedPrompt(item.id)}
+                        className="text-text-muted-lm hover:text-danger-lm p-0.5"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="relative flex items-center">
-              <ChevronUp className="w-3.5 h-3.5 text-[var(--cg-secondary)] pointer-events-none ml-2.5 absolute" />
-              <select
-                aria-label="Execution Model"
-                value={model}
-                onChange={(e) => setModel(e.target.value)}
-                className="appearance-none rounded-full border border-[var(--cg-border)] bg-[var(--cg-elevated)] pl-7 pr-3.5 py-1.5 text-xs font-medium text-[var(--cg-ink)] focus:outline-none cursor-pointer"
-              >
+          <div className="flex items-center gap-2 relative">
+            {/* OG #191828 Pill Model Selector */}
+            <button
+              type="button"
+              onClick={() => setModelMenuOpen((v) => !v)}
+              className="h-8 rounded-full bg-[#191828] hover:bg-[#2a2640] px-4 text-xs font-medium text-white flex items-center gap-2 cursor-pointer transition-colors"
+            >
+              <ChevronUp className={`h-3 w-3 transition-transform ${modelMenuOpen ? 'rotate-180' : ''}`} />
+              <span>{activeModel.label}</span>
+            </button>
+
+            {modelMenuOpen && (
+              <div className="absolute right-10 top-full mt-2 w-64 rounded-xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg-dark p-2 shadow-xl z-50">
                 {SUPPORTED_MODELS.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setModel(m.id);
+                      setModelMenuOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
+                      model === m.id
+                        ? 'bg-bg-lm dark:bg-bg-light font-semibold text-primary-lm dark:text-primary'
+                        : 'text-text-lm dark:text-text hover:bg-bg-lm dark:hover:bg-bg-light'
+                    }`}
+                  >
+                    <div className="font-medium text-sm">{m.label}</div>
+                    <div className="text-[10px] font-mono text-text-muted-lm dark:text-text-muted mt-0.5">
+                      {m.badge}
+                    </div>
+                  </button>
                 ))}
-              </select>
-            </div>
+              </div>
+            )}
 
             <button
               type="submit"
-              aria-label="Run Supervisor"
-              disabled={busy || !prompt.trim()}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[var(--cg-btn-bg)] text-[var(--cg-btn-fg)] disabled:opacity-35 hover:opacity-90 transition-opacity cursor-pointer"
+              disabled={!prompt.trim() || busy}
+              aria-label="Send prompt"
+              className={`flex h-8 w-8 items-center justify-center rounded-full transition-all ${
+                prompt.trim() && !busy
+                  ? 'bg-[#0056D2] dark:bg-white text-white dark:text-black hover:opacity-90 shadow-sm cursor-pointer'
+                  : 'bg-slate-200 dark:bg-zinc-700 text-slate-400 dark:text-zinc-500 cursor-not-allowed'
+              }`}
             >
-              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUp className="w-4 h-4" />}
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowUp className="h-4 w-4" />}
             </button>
           </div>
         </div>
       </form>
-
-      {menuOpen && (
-        <div className="mt-2 rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-3 shadow-2xl space-y-2.5 z-30">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] text-xs font-medium text-[var(--cg-ink)] cursor-pointer"
-              >
-                <Paperclip className="w-3.5 h-3.5" />
-                <span>Attach File</span>
-              </button>
-              {prompt.trim() && (
-                <button
-                  type="button"
-                  onClick={() => savePromptPreset(prompt.trim().slice(0, 38), prompt.trim(), model)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] text-xs font-medium text-emerald-400 cursor-pointer"
-                >
-                  <Bookmark className="w-3.5 h-3.5" />
-                  <span>Save Current Prompt</span>
-                </button>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setMenuOpen(false)}
-              className="text-[var(--cg-secondary)] hover:text-[var(--cg-ink)] cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="space-y-1.5">
-            {snapshot.savedPrompts.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center justify-between gap-2 p-2 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)]"
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPrompt(item.prompt);
-                    setModel(item.model);
-                    setMenuOpen(false);
-                  }}
-                  className="text-left min-w-0 flex-1 cursor-pointer"
-                >
-                  <div className="text-xs font-semibold text-[var(--cg-ink)] truncate">{item.title}</div>
-                  <div className="text-[11px] text-[var(--cg-muted)] truncate">{item.prompt}</div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => deleteSavedPrompt(item.id)}
-                  className="p-1 text-[var(--cg-muted)] hover:text-rose-400 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }
