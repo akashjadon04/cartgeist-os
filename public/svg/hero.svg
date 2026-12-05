@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 410" width="100%" height="100%" role="img" aria-label="CartGeist OS — Autonomous Commerce and Scoped MCP Control Plane">
+  <defs>
+    <linearGradient id="cgDark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#111312"/>
+      <stop offset="100%" stop-color="#1C201E"/>
+    </linearGradient>
+    <pattern id="cgDots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1" fill="#2E3632"/>
+    </pattern>
+    <path id="cg-left" d="M 276 205 L 408 205"/>
+    <path id="cg-r1" d="M 702 175 C 748 175, 760 110, 810 110"/>
+    <path id="cg-r2" d="M 702 205 L 810 205"/>
+    <path id="cg-r3" d="M 702 235 C 748 235, 760 302, 810 302"/>
+  </defs>
+
+  <rect width="1120" height="410" rx="18" fill="url(#cgDark)" stroke="#2F3733" stroke-width="1.5"/>
+  <rect width="1120" height="410" rx="18" fill="url(#cgDots)"/>
+
+  <!-- Header -->
+  <g transform="translate(32, 26)">
+    <rect width="16" height="16" rx="4" fill="#10B981"/>
+    <text x="26" y="13" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#F9FAF9" letter-spacing="0.06em">CARTGEIST OS</text>
+    <text x="166" y="13" font-family="'SFMono-Regular', Consolas, monospace" font-size="11" fill="#9CA8A1">15 SPECIALIST AGENTS  ·  SCOPED MCP JSON-RPC 2.0  ·  n8n + HITL + EVALS</text>
+    <rect x="920" y="-4" width="136" height="24" rx="12" fill="#10B981" fill-opacity="0.16" stroke="#10B981" stroke-opacity="0.5"/>
+    <circle cx="936" cy="8" r="4" fill="#10B981">
+      <animate attributeName="opacity" values="1;0.25;1" dur="1.7s" repeatCount="indefinite"/>
+    </circle>
+    <text x="948" y="12" font-family="'SFMono-Regular', Consolas, monospace" font-size="10.5" font-weight="600" fill="#6EE7B7">MIT · FROM SCRATCH</text>
+  </g>
+  <line x1="32" y1="58" x2="1088" y2="58" stroke="#28302C"/>
+
+  <!-- Left: Operator Prompt + Security Gate -->
+  <g transform="translate(32, 128)">
+    <rect width="244" height="154" rx="12" fill="#171B19" stroke="#36423C" stroke-width="1.3"/>
+    <text x="16" y="28" font-family="'SFMono-Regular', Consolas, monospace" font-size="10.5" font-weight="700" fill="#6EE7B7">01 · INTENT &amp; PROMPT SHIELD</text>
+    <text x="16" y="54" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" font-weight="700" fill="#F9FAF9">Multi-Tenant Control Plane</text>
+    <text x="16" y="76" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" fill="#9CA8A1">Role-based Org Scopes &amp; Assets</text>
+    <rect x="16" y="96" width="212" height="40" rx="8" fill="#10B981" fill-opacity="0.1" stroke="#10B981" stroke-opacity="0.35"/>
+    <text x="26" y="120" font-family="'SFMono-Regular', Consolas, monospace" font-size="10.5" fill="#6EE7B7">OpenRouter BYOK or Local Engine</text>
+  </g>
+
+  <!-- Center: CartGeist Supervisor -->
+  <g transform="translate(408, 114)">
+    <rect width="294" height="182" rx="14" fill="#18201D" stroke="#10B981" stroke-width="1.6"/>
+    <circle cx="24" cy="24" r="5" fill="#10B981">
+      <animate attributeName="r" values="4;6.5;4" dur="1.8s" repeatCount="indefinite"/>
+    </circle>
+    <text x="38" y="28" font-family="'SFMono-Regular', Consolas, monospace" font-size="11" font-weight="700" fill="#10B981">SUPERVISOR ORCHESTRATOR</text>
+    <text x="18" y="58" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="17" font-weight="700" fill="#FFFFFF">CartGeist Router</text>
+    <text x="18" y="80" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" fill="#B2BDB6">Streams multi-step reasoning, routes across</text>
+    <text x="18" y="96" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" fill="#B2BDB6">15 specialists &amp; enforces $100 HITL caps.</text>
+    <rect x="18" y="114" width="258" height="24" rx="6" fill="#101412" stroke="#2D3933"/>
+    <text x="28" y="130" font-family="'SFMono-Regular', Consolas, monospace" font-size="10.5" fill="#D1DBD5">POST /api/mcp  ·  SSE Stream</text>
+    <rect x="18" y="144" width="258" height="24" rx="6" fill="#78350F" fill-opacity="0.35" stroke="#F59E0B" stroke-opacity="0.5"/>
+    <text x="28" y="160" font-family="'SFMono-Regular', Consolas, monospace" font-size="10.5" fill="#FCD34D">HITL Gate + SHA-256 HMAC Audit</text>
+  </g>
+
+  <!-- Right 3 Agent Clusters -->
+  <g transform="translate(810, 68)">
+    <rect width="278" height="84" rx="11" fill="#171B19" stroke="#36423C"/>
+    <text x="14" y="26" font-family="'SFMono-Regular', Consolas, monospace" font-size="10.5" font-weight="700" fill="#6EE7B7">COMMERCE &amp; CATALOG (4)</text>
+    <text x="14" y="48" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Shopify · Product · Support · Drive</text>
+    <text x="14" y="68" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" fill="#9CA8A1">get_products · check_fulfillment · refunds</text>
+  </g>
+  <g transform="translate(810, 163)">
+    <rect width="278" height="84" rx="11" fill="#171B19" stroke="#36423C"/>
+    <text x="14" y="26" font-family="'SFMono-Regular', Consolas, monospace" font-size="10.5" font-weight="700" fill="#FCD34D">GROWTH &amp; PAID ADS (6)</text>
+    <text x="14" y="48" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">Meta · Google Ads · SEO · Social</text>
+    <text x="14" y="68" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" fill="#9CA8A1">roas_audit · keyword_gap · ad_creatives</text>
+  </g>
+  <g transform="translate(810, 258)">
+    <rect width="278" height="84" rx="11" fill="#171B19" stroke="#36423C"/>
+    <text x="14" y="26" font-family="'SFMono-Regular', Consolas, monospace" font-size="10.5" font-weight="700" fill="#93C5FD">CRM, ANALYTICS &amp; n8n (5)</text>
+    <text x="14" y="48" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">HubSpot · Mailchimp · Analyst · BI</text>
+    <text x="14" y="68" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" fill="#9CA8A1">n8n webhooks · CRM pipeline · cohort KPIs</text>
+  </g>
+
+  <!-- Animated Connections -->
+  <use href="#cg-left" fill="none" stroke="#10B981" stroke-width="2" stroke-dasharray="5 5">
+    <animate attributeName="stroke-dashoffset" values="20;0" dur="1.3s" repeatCount="indefinite"/>
+  </use>
+  <use href="#cg-r1" fill="none" stroke="#10B981" stroke-width="2" stroke-dasharray="5 5">
+    <animate attributeName="stroke-dashoffset" values="20;0" dur="1.3s" repeatCount="indefinite"/>
+  </use>
+  <use href="#cg-r2" fill="none" stroke="#F59E0B" stroke-width="2" stroke-dasharray="5 5">
+    <animate attributeName="stroke-dashoffset" values="20;0" dur="1.3s" repeatCount="indefinite"/>
+  </use>
+  <use href="#cg-r3" fill="none" stroke="#60A5FA" stroke-width="2" stroke-dasharray="5 5">
+    <animate attributeName="stroke-dashoffset" values="20;0" dur="1.3s" repeatCount="indefinite"/>
+  </use>
+
+  <circle r="4.5" fill="#10B981">
+    <animateMotion dur="1.8s" repeatCount="indefinite"><mpath href="#cg-left"/></animateMotion>
+  </circle>
+  <circle r="4" fill="#6EE7B7">
+    <animateMotion dur="1.8s" begin="0.3s" repeatCount="indefinite"><mpath href="#cg-r1"/></animateMotion>
+  </circle>
+  <circle r="4" fill="#FCD34D">
+    <animateMotion dur="1.8s" begin="0.7s" repeatCount="indefinite"><mpath href="#cg-r2"/></animateMotion>
+  </circle>
+  <circle r="4" fill="#93C5FD">
+    <animateMotion dur="1.8s" begin="1.1s" repeatCount="indefinite"><mpath href="#cg-r3"/></animateMotion>
+  </circle>
+
+  <text x="32" y="382" font-family="'SFMono-Regular', Consolas, monospace" font-size="11" fill="#7D8882">100% TYPESCRIPT NEXT.JS APP ROUTER · PERSISTENT WORKSPACE SYNC · GREEN GITHUB CI · BUILT BY AKASH JADON</text>
+</svg>

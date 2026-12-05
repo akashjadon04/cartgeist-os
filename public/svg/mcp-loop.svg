@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 300" width="100%" height="100%" role="img" aria-label="CartGeist OS Scoped MCP and HITL Governance Flow">
+  <rect width="1120" height="300" rx="16" fill="#141715" stroke="#2D3531" stroke-width="1.4"/>
+  <text x="30" y="36" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15.5" font-weight="700" fill="#F9FAF9">Scoped MCP Security &amp; Human-in-the-Loop Governance</text>
+  <text x="30" y="56" font-family="'SFMono-Regular', Consolas, monospace" font-size="11" fill="#8C9991">Least-privilege tool scopes  -&gt;  Prompt Injection Guard  -&gt;  $100 Policy Cap  -&gt;  HMAC SHA-256 Receipt</text>
+
+  <g transform="translate(30, 88)">
+    <rect width="230" height="152" rx="12" fill="#1B211E" stroke="#3B4942"/>
+    <text x="14" y="28" font-family="'SFMono-Regular', Consolas, monospace" font-size="10.5" font-weight="700" fill="#6EE7B7">READ SCOPE (AUTO)</text>
+    <text x="14" y="54" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">Catalog &amp; Telemetry</text>
+    <text x="14" y="76" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" fill="#9CA8A1">get_products · roas_metrics</text>
+    <text x="14" y="96" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" fill="#9CA8A1">search_deals · get_tickets</text>
+    <rect x="14" y="114" width="202" height="24" rx="6" fill="#10B981" fill-opacity="0.16"/>
+    <text x="24" y="130" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" font-weight="600" fill="#6EE7B7">Allowed Without Pause</text>
+  </g>
+
+  <g transform="translate(306, 88)">
+    <rect width="230" height="152" rx="12" fill="#1B211E" stroke="#3B4942"/>
+    <text x="14" y="28" font-family="'SFMono-Regular', Consolas, monospace" font-size="10.5" font-weight="700" fill="#93C5FD">WRITE SCOPE (AUDITED)</text>
+    <text x="14" y="54" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">CRM &amp; n8n Hooks</text>
+    <text x="14" y="76" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" fill="#9CA8A1">upsert_contact · run_n8n</text>
+    <text x="14" y="96" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" fill="#9CA8A1">create_ticket · update_sku</text>
+    <rect x="14" y="114" width="202" height="24" rx="6" fill="#3B82F6" fill-opacity="0.16"/>
+    <text x="24" y="130" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" font-weight="600" fill="#93C5FD">HMAC Signed Execution</text>
+  </g>
+
+  <g transform="translate(582, 88)">
+    <rect width="230" height="152" rx="12" fill="#231B12" stroke="#F59E0B" stroke-width="1.4"/>
+    <text x="14" y="28" font-family="'SFMono-Regular', Consolas, monospace" font-size="10.5" font-weight="700" fill="#FCD34D">GUARDED SCOPE (HITL)</text>
+    <text x="14" y="54" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">Money &amp; Comms</text>
+    <text x="14" y="76" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" fill="#FDE68A">refund &gt;= $100 · bulk_email</text>
+    <text x="14" y="96" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" fill="#FDE68A">pause_ad_set · delete_crm</text>
+    <rect x="14" y="114" width="202" height="24" rx="6" fill="#F59E0B" fill-opacity="0.2"/>
+    <text x="24" y="130" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" font-weight="600" fill="#FCD34D">Paused Until Operator Ok</text>
+  </g>
+
+  <g transform="translate(858, 88)">
+    <rect width="232" height="152" rx="12" fill="#17201C" stroke="#10B981" stroke-width="1.4"/>
+    <text x="14" y="28" font-family="'SFMono-Regular', Consolas, monospace" font-size="10.5" font-weight="700" fill="#6EE7B7">EVALS &amp; AUDIT LEDGER</text>
+    <text x="14" y="54" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">Continuous Verification</text>
+    <text x="14" y="76" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" fill="#A7F3D0">Prompt injection block = 100%</text>
+    <text x="14" y="96" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" fill="#A7F3D0">Live 8-case eval harness</text>
+    <rect x="14" y="114" width="204" height="24" rx="6" fill="#10B981" fill-opacity="0.2"/>
+    <text x="24" y="130" font-family="'SFMono-Regular', Consolas, monospace" font-size="10" font-weight="600" fill="#6EE7B7">SHA-256 Digest Chaining</text>
+  </g>
+
+  <line x1="262" y1="164" x2="304" y2="164" stroke="#6EE7B7" stroke-width="2" stroke-dasharray="4 4">
+    <animate attributeName="stroke-dashoffset" values="16;0" dur="1.1s" repeatCount="indefinite"/>
+  </line>
+  <line x1="538" y1="164" x2="580" y2="164" stroke="#FCD34D" stroke-width="2" stroke-dasharray="4 4">
+    <animate attributeName="stroke-dashoffset" values="16;0" dur="1.1s" repeatCount="indefinite"/>
+  </line>
+  <line x1="814" y1="164" x2="856" y2="164" stroke="#10B981" stroke-width="2" stroke-dasharray="4 4">
+    <animate attributeName="stroke-dashoffset" values="16;0" dur="1.1s" repeatCount="indefinite"/>
+  </line>
+</svg>

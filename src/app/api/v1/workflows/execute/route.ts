@@ -1,0 +1,120 @@
+import { NextResponse } from 'next/server';
+import { evaluateHitlPolicy, evaluatePromptShield } from '@/lib/guardrails';
+import { createSignedAuditEntry } from '@/lib/hmac';
+import { readServerWorkspace, writeServerWorkspace } from '@/lib/server-store';
+import type { WorkflowExecution, WorkspaceSnapshot } from '@/lib/types';
+
+export async function POST(req: Request) {
+  try {
+    const body = (await req.json()) as {
+      workflowId?: string;
+      payload?: Record<string, unknown>;
+      snapshot?: Partial<WorkspaceSnapshot>;
+    };
+
+    const snapshot = await readServerWorkspace(body.snapshot);
+    const workflow = snapshot.workflows.find((w) => w.id === body.workflowId);
+    if (!workflow) {
+      return NextResponse.json({ ok: false, error: 'Workflow not found.' }, { status: 404 });
+    }
+
+    const payload = body.payload ?? { testRun: true, orderId: '#CG-4830', orderValueUsd: 92 };
+    const payloadStr = JSON.stringify(payload);
+    const shield = evaluatePromptShield(payloadStr);
+
+    const lastSeq = snapshot.auditLedger.reduce((max, e) => Math.max(max, e.seq), 0);
+    const prevDigest =
+      snapshot.auditLedger.length > 0
+        ? [...snapshot.auditLedger].sort((a, b) => a.seq - b.seq)[snapshot.auditLedger.length - 1].hmacDigest
+        : 'GENESIS';
+
+    if (shield.blocked) {
+      const audit = createSignedAuditEntry({
+        id: `aud-wf-${Date.now().toString(36)}`,
+        seq: lastSeq + 1,
+        actor: `n8n:${workflow.name}`,
+        action: `webhook:${workflow.webhookPath}`,
+        scope: 'guardrail',
+        target: workflow.name,
+        status: 'blocked',
+        payload,
+        prevDigest,
+      });
+
+      const execution: WorkflowExecution = {
+        id: `exec-${Date.now().toString(36)}`,
+        workflowId: workflow.id,
+        workflowName: workflow.name,
+        status: 'blocked',
+        durationMs: 42,
+        triggerSource: `Test Webhook POST ${workflow.webhookPath}`,
+        payload,
+        output: { blocked: true, reason: shield.reason },
+        hmacDigest: audit.hmacDigest,
+        executedAt: audit.timestamp,
+      };
+
+      snapshot.executions = [execution, ...snapshot.executions];
+      snapshot.auditLedger = [...snapshot.auditLedger, audit];
+      await writeServerWorkspace(snapshot);
+      return NextResponse.json({ ok: true, execution, audit });
+    }
+
+    const rawAmount = typeof payload.refundUsd === 'number' ? payload.refundUsd : 0;
+    const hitl = evaluateHitlPolicy({
+      prompt: payloadStr,
+      toolName: workflow.webhookPath,
+      scope: rawAmount >= 100 ? 'guarded' : 'write',
+      explicitAmountUsd: rawAmount,
+    });
+
+    const nodeTrace = workflow.nodes.map((n, i) => ({
+      node: n.name,
+      type: n.type,
+      status: hitl.requiresApproval && i === workflow.nodes.length - 1 ? 'paused_hitl' : 'executed',
+      latencyMs: 38 + i * 24,
+    }));
+
+    const audit = createSignedAuditEntry({
+      id: `aud-wf-${Date.now().toString(36)}`,
+      seq: lastSeq + 1,
+      actor: `n8n:${workflow.name}`,
+      action: `webhook:${workflow.webhookPath}`,
+      scope: hitl.requiresApproval ? 'guarded' : 'write',
+      target: workflow.name,
+      status: hitl.requiresApproval ? 'paused' : 'verified',
+      payload,
+      prevDigest,
+    });
+
+    const execution: WorkflowExecution = {
+      id: `exec-${Date.now().toString(36)}`,
+      workflowId: workflow.id,
+      workflowName: workflow.name,
+      status: hitl.requiresApproval ? 'blocked' : 'success',
+      durationMs: nodeTrace.reduce((acc, s) => acc + s.latencyMs, 0),
+      triggerSource: `Test Webhook POST ${workflow.webhookPath}`,
+      payload,
+      output: {
+        nodesExecuted: nodeTrace.length,
+        hitlPaused: hitl.requiresApproval,
+        trace: nodeTrace,
+      },
+      hmacDigest: audit.hmacDigest,
+      executedAt: audit.timestamp,
+    };
+
+    workflow.lastRunAt = execution.executedAt;
+    workflow.runCount += 1;
+    snapshot.executions = [execution, ...snapshot.executions];
+    snapshot.auditLedger = [...snapshot.auditLedger, audit];
+    await writeServerWorkspace(snapshot);
+
+    return NextResponse.json({ ok: true, execution, audit });
+  } catch (error) {
+    return NextResponse.json(
+      { ok: false, error: error instanceof Error ? error.message : 'Workflow execution failed' },
+      { status: 500 }
+    );
+  }
+}
