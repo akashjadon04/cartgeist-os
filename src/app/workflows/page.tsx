@@ -52,7 +52,7 @@ const WORKFLOW_STACK_APPS: WorkflowApp[] = [
   {
     id: 'slack',
     name: 'Slack',
-    logo: 'https://cdn.simpleicons.org/slack/E01E5A',
+    logo: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23E01E5A' d='M6 15a2 2 0 1 1-2-2h2v2zm1 0a2 2 0 1 1 4 0v5a2 2 0 1 1-4 0v-5z'/%3E%3Cpath fill='%2336C5F0' d='M9 6a2 2 0 1 1 2-2v2H9zm0 1a2 2 0 1 1 0 4H4a2 2 0 1 1 0-4h5z'/%3E%3Cpath fill='%232EB67D' d='M18 9a2 2 0 1 1 2 2h-2V9zm-1 0a2 2 0 1 1-4 0V4a2 2 0 1 1 4 0v5z'/%3E%3Cpath fill='%23ECB22E' d='M15 18a2 2 0 1 1-2 2v-2h2zm0-1a2 2 0 1 1 0-4h5a2 2 0 1 1 0 4h-5z'/%3E%3C/svg%3E",
     actions: [
       { label: 'Post #ops-vip Alert', detail: 'Deliver signed notification with SHA-256 hash.', kind: 'delivery', tool: 'Slack' },
     ],
@@ -85,7 +85,7 @@ function workflowToBlueprintGraph(workflow: WorkflowItem, lastRunOk?: boolean): 
             : node.name.toLowerCase().includes('hubspot')
               ? 'https://cdn.simpleicons.org/hubspot/FF7A59'
               : node.name.toLowerCase().includes('slack')
-                ? 'https://cdn.simpleicons.org/slack/E01E5A'
+                ? "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23E01E5A' d='M6 15a2 2 0 1 1-2-2h2v2zm1 0a2 2 0 1 1 4 0v5a2 2 0 1 1-4 0v-5z'/%3E%3Cpath fill='%2336C5F0' d='M9 6a2 2 0 1 1 2-2v2H9zm0 1a2 2 0 1 1 0 4H4a2 2 0 1 1 0-4h5z'/%3E%3Cpath fill='%232EB67D' d='M18 9a2 2 0 1 1 2 2h-2V9zm-1 0a2 2 0 1 1-4 0V4a2 2 0 1 1 4 0v5z'/%3E%3Cpath fill='%23ECB22E' d='M15 18a2 2 0 1 1-2 2v-2h2zm0-1a2 2 0 1 1 0-4h5a2 2 0 1 1 0 4h-5z'/%3E%3C/svg%3E"
                 : 'https://cdn.simpleicons.org/n8n/EA4B71',
         statusLabel: workflow.active ? (lastRunOk ? 'VERIFIED OK' : 'ACTIVE') : 'PAUSED',
         statusTone: (workflow.active ? 'live' : 'idle') as 'live' | 'idle',
