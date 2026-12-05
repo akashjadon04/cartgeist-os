@@ -167,7 +167,7 @@ dependencies = [
     "typer==0.16.0",
     "typing-extensions==4.14.1",
     "typing-inspection==0.4.1",
-    "tzdata==2025.2",
+    "tzdata==2026.6",
     "urllib3==2.5.0",
     "uvicorn==0.35.0",
     "watchfiles==1.1.0",
