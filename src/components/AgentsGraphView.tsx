@@ -64,7 +64,7 @@ function DagreAgentNode({ data, selected }: NodeProps) {
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-50">{label}</p>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          {toolCount} tools · {category}
+          {toolCount} {toolCount === 1 ? 'tool' : 'tools'} · {category}
         </p>
       </div>
       <Handle type="source" position={Position.Bottom} className="!h-2 !w-2 !border-2 !border-[#0056D2]" />
@@ -122,7 +122,13 @@ function layoutWithDagre(nodes: Node[], edges: Edge[], direction: 'TB' | 'LR') {
   };
 }
 
-export function AgentsGraphView({ agents }: { agents: SpecialistAgent[] }) {
+export function AgentsGraphView({
+  agents,
+  heightClass = 'h-[580px]',
+}: {
+  agents: SpecialistAgent[];
+  heightClass?: string;
+}) {
   const [direction, setDirection] = useState<'TB' | 'LR'>('TB');
   const [showTools, setShowTools] = useState(false);
 
@@ -183,14 +189,16 @@ export function AgentsGraphView({ agents }: { agents: SpecialistAgent[] }) {
   }, [agents, direction, showTools]);
 
   return (
-    <div className="h-[580px] w-full rounded-xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg-dark overflow-hidden relative">
+    <div className={`${heightClass} w-full rounded-xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg-dark overflow-hidden relative`}>
       <ReactFlow
         key={`${direction}-${showTools}-${agents.length}`}
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        minZoom={0.15}
+        maxZoom={1.5}
         fitView
-        fitViewOptions={{ padding: 0.36, maxZoom: 0.85 }}
+        fitViewOptions={{ padding: 0.24, maxZoom: 0.9 }}
         proOptions={{ hideAttribution: true }}
       >
         <Background gap={20} size={1} />

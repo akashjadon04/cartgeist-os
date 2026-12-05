@@ -175,7 +175,7 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
           {/* Center Messages or Agent Routing Graph + Bottom Prompt Composer */}
           <div className={`${showAgentsDrawer ? 'lg:col-span-6' : 'lg:col-span-9'} space-y-4 min-w-0`}>
             {showGraph ? (
-              <AgentsGraphView agents={snapshot.agents} />
+              <AgentsGraphView agents={snapshot.agents} heightClass="h-[430px]" />
             ) : (
             <div className="rounded-xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg p-4 sm:p-5 min-h-[340px] max-h-[440px] overflow-y-auto space-y-4">
               {!activeThread || activeThread.messages.length === 0 ? (
