@@ -61,13 +61,42 @@ const Page = () => {
                 <div className="w-8 h-8 bg-bg-dark rounded-md flex items-center justify-center shrink-0">
                   <Image src={logo || "/placeholder.svg"} alt="Logo Icon" width={18} height={18} className="rounded" />
                 </div>
-                <div className="font-generalSans font-semibold text-2xl text-bg">Ignitic AI</div>
+                <div className="font-generalSans font-semibold text-2xl text-bg">PulseOps AI</div>
               </div>
 
               {/* Header */}
               <div className="mb-8">
                 <h1 className="text-2xl font-semibold font-generalSans text-bg-dark mb-2">Welcome Back</h1>
-                <p className="text-gray-600 font-generalSans">Sign in to continue to Ignitic AI</p>
+                <p className="text-gray-600 font-generalSans">Sign in to continue to Akash Jadon&apos;s PulseOps Operator Console</p>
+              </div>
+
+              {/* 1-Click Operator Sandbox Demo Entry */}
+              <div className="mb-6">
+                <Button
+                  type="button"
+                  disabled={loading}
+                  onClick={async () => {
+                    setLoading(true);
+                    setError("");
+                    const res = await signIn("credentials", {
+                      email: "akash@akashworks.online",
+                      password: "pulseops-operator-sandbox",
+                      redirect: false,
+                    });
+                    if (res?.error) {
+                      setError("Could not launch operator sandbox");
+                      setLoading(false);
+                    } else {
+                      router.push("/");
+                    }
+                  }}
+                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-lg font-semibold font-generalSans"
+                >
+                  {loading ? <Spinner /> : "Launch Operator Sandbox (Akash Jadon)"}
+                </Button>
+                <p className="mt-1.5 text-center text-xs text-gray-500 font-generalSans">
+                  Single-operator interactive workspace · No API key required
+                </p>
               </div>
 
               {/* Error Message */}
@@ -88,7 +117,7 @@ const Page = () => {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="hi@igniticai.com"
+                    placeholder="akash@akashworks.online"
                     required
                     className="text-bg-dark"
                   />

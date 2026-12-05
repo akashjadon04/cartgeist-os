@@ -138,4 +138,4 @@ export const DEFAULT_WIDGETS: DashboardWidget[] = [
   },
 ]
 
-export const DASHBOARD_STORAGE_KEY = "ignitic-analytics-dashboard-v1"
+export const DASHBOARD_STORAGE_KEY = "pulseops-analytics-dashboard-v1"

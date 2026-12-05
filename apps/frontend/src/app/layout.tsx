@@ -3,8 +3,8 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "sonner"
 
 export const metadata = {
-  title: "Ignitic AI",
-  description: "Ignitic AI - Your AI-Powered Assistant",
+  title: "PulseOps AI — Autonomous Commerce & Agent Control Plane",
+  description: "PulseOps AI by Akash Jadon — Scoped MCP Agent Console, HITL Guardrails & Analytics",
 }
 
 export default function RootLayout({

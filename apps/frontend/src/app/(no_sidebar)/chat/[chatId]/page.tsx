@@ -310,15 +310,22 @@ export default function Chat() {
 
   useEffect(() => {
     if (lastSentMessage && lastSentSource === "promptbox") {
-      console.log("New lastSentMessage detected in PromptBox:", lastSentMessage);
-      
       if (lastSentModel) {
         setSelectedModel(lastSentModel);
       }
-      
-      const userMessage = { sender: "user" as const, text: lastSentMessage,toolCalls: [], isFinalResponse: true };
-      storeAppendMessage([userMessage, { sender: "ai" as const, text: "", isStreaming: true, toolCalls: [], isFinalResponse: false }]);
-      useWebSocketStore.getState().clearLastSentMessage();
+
+      const storeState = useWebSocketStore.getState();
+      const alreadyPopulated = storeState.chatMessages.some(
+        (m) => m.sender === "user" && m.text === lastSentMessage
+      );
+      if (!alreadyPopulated) {
+        const userMessage = { sender: "user" as const, text: lastSentMessage, toolCalls: [], isFinalResponse: true };
+        const tail = storeState.isStreaming
+          ? [{ sender: "ai" as const, text: "", isStreaming: true, toolCalls: [], isFinalResponse: false }]
+          : [];
+        storeAppendMessage([userMessage, ...tail]);
+      }
+      storeState.clearLastSentMessage();
     }
   }, [lastSentMessage, lastSentSource, storeAppendMessage, lastSentModel, setSelectedModel]);
 

@@ -3,6 +3,10 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import { JWT } from "next-auth/jwt";
 import axios from "axios";
 import { API_V1_BASE_URL } from "@/lib/api";
+import { getPulseOpsState, issueOperatorJwt } from "@/lib/serverless/runtime";
+
+const USE_SERVERLESS_RUNTIME =
+  !process.env.API_INTERNAL_URL && !process.env.NEXT_PUBLIC_API_URL;
 
 /** Base64url → UTF-8 string (works on Node and Edge; avoids relying on Buffer alone). */
 function decodeBase64UrlUtf8(segment: string): string {
@@ -50,6 +54,15 @@ export const authOptions: NextAuthOptions = {
       async authorize(credentials) {
         const accessToken = credentials?.accessToken?.trim();
         if (accessToken) {
+          if (USE_SERVERLESS_RUNTIME) {
+            const u = getPulseOpsState().user;
+            return {
+              id: u.id,
+              token: accessToken,
+              user: u,
+              accessToken,
+            } as any;
+          }
           try {
             const res = await axios.get(`${API_V1_BASE_URL}/auth/profile`, {
               headers: {
@@ -88,6 +101,19 @@ export const authOptions: NextAuthOptions = {
             }
             return null;
           }
+        }
+
+        if (USE_SERVERLESS_RUNTIME) {
+          const state = getPulseOpsState();
+          const email = credentials?.email?.trim() || state.user.email;
+          const userProfile = { ...state.user, email };
+          const token = issueOperatorJwt(userProfile);
+          return {
+            id: userProfile.id,
+            token,
+            user: userProfile,
+            accessToken: token,
+          } as any;
         }
 
         try {
@@ -148,6 +174,9 @@ export const authOptions: NextAuthOptions = {
   },
 
   session: { strategy: "jwt", maxAge: 24 * 60 * 60 /* 24 hours */ },
-  /** NextAuth also reads AUTH_SECRET if this is unset (see route handler); keep both in sync in prod. */
-  secret: process.env.NEXTAUTH_SECRET ?? process.env.AUTH_SECRET,
+  /** Keep NextAuth secret synced across serverless deployments & previews. */
+  secret:
+    process.env.NEXTAUTH_SECRET ??
+    process.env.AUTH_SECRET ??
+    "pulseops-akash-jadon-session-secret-v1",
 };

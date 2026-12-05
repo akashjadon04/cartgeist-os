@@ -5,6 +5,7 @@ import logo from "../../../../public/white-logo.png"
 import rightBackground from "../../../../public/signup-page-img.jpg"
 import { useState } from "react"
 import { Eye, EyeOff } from "lucide-react"
+import { signIn } from "next-auth/react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -108,18 +109,39 @@ const Page = () => {
                   <Image src={logo} alt="Logo Icon" width={18} height={18} className="rounded" />
                 </div>
                 <div className="font-generalSans font-semibold text-2xl text-bg mb-6">
-                  Ignitic AI
+                  PulseOps AI
                 </div>
               </div>
 
               {/* Header */}
-              <div className="mb-8">
+              <div className="mb-6">
                 <h1 className="text-2xl font-semibold font-generalSans text-bg-dark mb-2">
-                  Get Started
+                  Operator Sandbox Access
                 </h1>
-                <p className="text-gray-600 font-generalSans">
-                  Welcome to Ignitic AI - Let's create your account
+                <p className="text-gray-600 font-generalSans mb-4">
+                  Single-operator commerce &amp; MCP showcase workspace by Akash Jadon. Public multi-tenant registration is disabled.
                 </p>
+                <Button
+                  type="button"
+                  disabled={loading}
+                  onClick={async () => {
+                    setLoading(true);
+                    const res = await signIn("credentials", {
+                      email: "akash@akashworks.online",
+                      password: "pulseops-operator-sandbox",
+                      redirect: false,
+                    });
+                    if (!res?.error) {
+                      router.push("/");
+                    } else {
+                      toast.error("Unable to enter sandbox");
+                      setLoading(false);
+                    }
+                  }}
+                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-lg font-semibold font-generalSans"
+                >
+                  Enter Akash Operator Sandbox (1-Click)
+                </Button>
               </div>
 
               {/* Form */}
@@ -164,7 +186,7 @@ const Page = () => {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="hi@igniticai.com"
+                    placeholder="akash@akashworks.online"
                     className={`shadow-[0_4px_0_rgba(0,0,0,0.04),4px_4px_0_rgba(0,0,0,0.02)] text-bg-dark ${errors.email ? "border-red-500" : ""}`}
                   />
                   {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}

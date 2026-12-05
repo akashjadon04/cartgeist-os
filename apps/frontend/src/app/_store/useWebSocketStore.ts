@@ -158,6 +158,7 @@ interface WebSocketState {
   lastSentMessage: any | null;
   lastSentModel?: string | null;
   lastReceivedMessage: any;
+  lastSubmittedRequest: { request_id: string; chat_id?: string | null } | null;
   finalStructuredMessages: StreamingMessage[];
   lastToolCalls: any[] | null;
   isStreaming: boolean;
@@ -201,6 +202,7 @@ interface WebSocketState {
   appendMessage: (message: StreamingMessage | StreamingMessage[]) => void;
   connect: (token: string) => void;
   disconnect: () => void;
+  handleServerEvent: (message: any) => void;
   sendMessage: (message: WSMessage, source?: string) => void;
   setLastSentMessage: (msg: string | null, source: string | null, model?: string | null) => void;
   clearLastSentMessage: () => void;
@@ -217,6 +219,7 @@ const useWebSocketStore = create<WebSocketState>()(
     lastSentMessage: null,
     lastSentModel: null,
     lastReceivedMessage: null,
+    lastSubmittedRequest: null,
     finalStructuredMessages: [],
     lastToolCalls: null,
     isStreaming: false,
@@ -429,24 +432,8 @@ const useWebSocketStore = create<WebSocketState>()(
             ] 
         })),
     
-    connect: (token) => {
-      if (get().ws && get().isConnected) {
-        console.log("WebSocket already connected.");
-        return;
-      }
-
-      console.log("Connecting WebSocket…");
-      const wsUrl = getAgentsWebSocketUrl();
-      const ws = new WebSocket(wsUrl);
-
-      ws.onopen = () => {
-        console.log("WebSocket opened");
-        ws.send(JSON.stringify({ type: 'auth', token }));
-      };
-
-      ws.onmessage = (event) => {
-        try {
-          const message = JSON.parse(event.data);
+    handleServerEvent: (message: any) => {
+      try {
           set({ lastReceivedMessage: message });
 
           // Support both message.event and message.type for backward compat
@@ -459,7 +446,15 @@ const useWebSocketStore = create<WebSocketState>()(
 
           else if (eventName === 'request_submitted') {
             console.log("Request submitted:", message.request_id);
-            set({ isStreaming: true, currentRequestId: message.request_id });
+            set({
+              isStreaming: true,
+              currentRequestId: message.request_id,
+              currentChatId: message.chat_id || get().currentChatId,
+              lastSubmittedRequest: {
+                request_id: message.request_id,
+                chat_id: message.chat_id || null,
+              },
+            });
           }
 
           // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -756,6 +751,8 @@ const useWebSocketStore = create<WebSocketState>()(
                       isStreaming: false,
                       currentToolName: null, // Clear the current tool name
                       currentToolData: null, // Clear the current tool data
+                      lastSentMessage: null,
+                      lastSentSource: null,
                     };
                   });
                 } else if (agent_name === 'Assistant' || agent_name === 'Super Agent') {
@@ -887,6 +884,43 @@ const useWebSocketStore = create<WebSocketState>()(
             });
           }
         } catch (err) {
+          console.error("Failed to parse server stream message:", err);
+          toast.error("Failed to process server message.");
+        }
+    },
+
+    connect: (token) => {
+      if (get().ws && get().isConnected) {
+        return;
+      }
+
+      const isServerlessHttp = !process.env.NEXT_PUBLIC_API_URL;
+      if (isServerlessHttp) {
+        const virtualSocket = {
+          readyState: 1,
+          close: () => {},
+          send: () => {},
+        } as unknown as WebSocket;
+        set({
+          ws: virtualSocket,
+          isConnected: true,
+          lastReceivedMessage: { type: 'connection_success', user_id: 'usr_akash_01' },
+        });
+        return;
+      }
+
+      const wsUrl = getAgentsWebSocketUrl();
+      const ws = new WebSocket(wsUrl);
+
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ type: 'auth', token }));
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const message = JSON.parse(event.data);
+          get().handleServerEvent(message);
+        } catch (err) {
           console.error("Failed to parse websocket message:", err);
           toast.error("Failed to process server message.");
         }
@@ -899,11 +933,9 @@ const useWebSocketStore = create<WebSocketState>()(
       };
 
       ws.onclose = () => {
-        console.log("WebSocket disconnected");
         set({ ws: null, isConnected: false });
 
         const timeout = setTimeout(() => {
-          console.log("Reconnecting WebSocket...");
           get().connect(token);
         }, 3000);
 
@@ -915,13 +947,61 @@ const useWebSocketStore = create<WebSocketState>()(
 
     disconnect: () => {
       const { ws, reconnectTimeout } = get();
-      if (ws) ws.close();
+      if (ws && typeof ws.close === 'function') ws.close();
       if (reconnectTimeout) clearTimeout(reconnectTimeout);
       set({ ws: null, isConnected: false, reconnectTimeout: null });
     },
 
     sendMessage: (message: WSMessage, source = "chat") => {
       const { ws, isConnected } = get();
+      const isServerlessHttp = !process.env.NEXT_PUBLIC_API_URL;
+
+      if (isServerlessHttp) {
+        set({
+          lastSentMessage: message.message,
+          lastSentModel: message.model || null,
+          lastSentSource: source,
+          isStreaming: true,
+        });
+
+        void (async () => {
+          try {
+            const response = await fetch(`${API_V1_BASE_URL}/agents/chat-stream`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(message),
+            });
+            if (!response.ok || !response.body) {
+              throw new Error(`Stream request failed (${response.status})`);
+            }
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              buffer += decoder.decode(value, { stream: true });
+              const lines = buffer.split('\n');
+              buffer = lines.pop() || '';
+              for (const line of lines) {
+                const trimmed = line.trim();
+                if (!trimmed) continue;
+                get().handleServerEvent(JSON.parse(trimmed));
+              }
+            }
+            if (buffer.trim()) {
+              get().handleServerEvent(JSON.parse(buffer.trim()));
+            }
+          } catch (err: any) {
+            get().handleServerEvent({
+              type: 'error',
+              message: err?.message || 'Serverless stream error',
+            });
+          }
+        })();
+        return;
+      }
+
       if (!ws || !isConnected || ws.readyState !== WebSocket.OPEN) {
         toast.error("Cannot send message. WebSocket not connected.");
         return;

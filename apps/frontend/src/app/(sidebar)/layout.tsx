@@ -15,8 +15,8 @@ import OrgInvite from "@/components/OrgInvite"
 import { CreditsProvider } from "@/context/credits-context"
 
 export const metadata: Metadata = {
-  title: "Ignitic AI",
-  description: "Ignitic AI - Your AI-Powered Assistant",
+  title: "PulseOps AI — Autonomous Commerce & Agent Control Plane",
+  description: "PulseOps AI by Akash Jadon — Scoped MCP Agent Console, HITL Guardrails & Analytics",
 }
 
 export default function SidebarLayout({

@@ -181,30 +181,37 @@ export function PromptBox() {
         console.log("SENDING FILE_URLS IN PAYLOAD:", payload);
       }
 
-      // 3. Wait for request_submitted BEFORE sending router.push()
-      const requestId = await new Promise<string>((resolve, reject) => {
+      // 3. Reset any prior submission & wait for request_submitted BEFORE router.push()
+      useWebSocketStore.setState({
+        lastSubmittedRequest: null,
+        chatMessages: [],
+        currentRequestId: null,
+        currentChatId: null,
+      });
+
+      const targetRouteId = await new Promise<string>((resolve, reject) => {
         let resolved = false;
 
         const interval = setInterval(() => {
           if (resolved) return;
 
-          const { lastReceivedMessage } = useWebSocketStore.getState();
-          const msg = lastReceivedMessage;
-
-          if (msg?.type === "request_submitted" && msg.request_id) {
+          const { lastSubmittedRequest, lastReceivedMessage } = useWebSocketStore.getState();
+          if (lastSubmittedRequest?.request_id) {
             resolved = true;
             clearInterval(interval);
             clearTimeout(timeout);
-            resolve(msg.request_id);
+            resolve(lastSubmittedRequest.chat_id || lastSubmittedRequest.request_id);
+            return;
           }
 
+          const msg = lastReceivedMessage;
           if (msg?.type === "error") {
             resolved = true;
             clearInterval(interval);
             clearTimeout(timeout);
             reject(new Error(msg.message || "Server error"));
           }
-        }, 100);
+        }, 50);
 
         const timeout = setTimeout(() => {
           if (!resolved) {
@@ -218,10 +225,9 @@ export function PromptBox() {
         sendMessage(payload, "promptbox");
       });
 
-      // 4. router.push ONLY runs here, ONLY once requestId exists
+      // 4. router.push ONLY runs here, ONLY once targetRouteId exists
       setSelectedFiles([]);
-      console.log("Chat created successfully → request_id:", requestId);
-      router.push(`/chat/${requestId}`);
+      router.push(`/chat/${targetRouteId}`);
 
     } catch (err: any) {
       console.error("Failed to create chat:", err);

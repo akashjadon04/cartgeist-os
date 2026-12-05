@@ -305,7 +305,7 @@ export function ChatWindow({ isOpen, onClose, initialQuery = '' }: ChatWindowPro
             <Bot className="w-6 h-6 text-white" />
           </div>
           <div>
-            <h2 className="text-xl font-semibold text-slate-800">IgniticAI eCommerce Super-Agent</h2>
+            <h2 className="text-xl font-semibold text-slate-800">PulseOps AI eCommerce Super-Agent</h2>
             <p className="text-sm text-slate-600">
               Intelligent automation for marketing, support, SEO, and store management
             </p>
@@ -475,7 +475,7 @@ export function ChatWindow({ isOpen, onClose, initialQuery = '' }: ChatWindowPro
                     disabled={!inputMessage.trim()}
                     className="bg-blue-500 hover:bg-blue-600 disabled:bg-slate-300 text-white p-3 rounded-xl transition-all duration-200 disabled:cursor-not-allowed shadow-md hover:shadow-lg flex items-center gap-2"
                   >
-                    <span className="text-sm font-medium">IgniticAI</span>
+                    <span className="text-sm font-medium">PulseOps AI</span>
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 11l5-5m0 0l5 5m-5-5v12" />
                     </svg>

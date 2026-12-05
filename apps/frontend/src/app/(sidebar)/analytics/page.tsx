@@ -472,7 +472,7 @@ export default function AnalyticsPage() {
     setWidgets((w) => w.filter((x) => x.id !== id))
   }
 
-  const WIDGET_DND_MIME = "application/x-ignitic-widget-id"
+  const WIDGET_DND_MIME = "application/x-pulseops-widget-id"
 
   const onDragOverRow = (e: React.DragEvent) => {
     e.preventDefault()

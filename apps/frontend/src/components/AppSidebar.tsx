@@ -12,7 +12,8 @@ import {
   KeyRound,
   FolderInput,
   Bot,
-  MessageCircleMore
+  MessageCircleMore,
+  ShieldCheck
 } from "lucide-react"
 import { usePathname, useRouter } from "next/navigation"
 import {
@@ -64,6 +65,11 @@ const dashboardItems = [
     title: "Agents & Tools",
     icon: Bot,
     url: "/agents_and_tools",
+  },
+  {
+    title: "Guardrails & Evals",
+    icon: ShieldCheck,
+    url: "/guardrails",
   },
   
   {
@@ -120,7 +126,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       className="icon-class rounded hidden dark:block"  
     />
             {!isCollapsed && (
-              <span className="font-generalSans font-semibold text-2xl  text-text-lm dark:text-text">Ignitic AI</span>
+              <span className="font-generalSans font-semibold text-2xl  text-text-lm dark:text-text">PulseOps AI</span>
             )}
           </div>
           

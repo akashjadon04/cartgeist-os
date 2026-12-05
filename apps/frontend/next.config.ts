@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  output: "standalone",
   reactStrictMode: false,
+  images: { unoptimized: true },
   experimental: {
     optimizePackageImports: ["lucide-react", "recharts", "framer-motion", "@radix-ui/react-icons"],
   },

@@ -381,10 +381,10 @@ export default function WorkflowsPage() {
     return (
       <Badge
         variant="outline"
-        className="gap-1 border-zinc-200 font-generalSans text-xs font-semibold dark:border-zinc-800"
+        className="max-w-full gap-1 overflow-hidden border-zinc-200 font-generalSans text-xs font-semibold dark:border-zinc-800"
       >
-        <Zap className="h-3 w-3 text-amber-500" />
-        {hint}
+        <Zap className="h-3 w-3 shrink-0 text-amber-500" />
+        <span className="truncate">{hint}</span>
       </Badge>
     )
   }
@@ -520,10 +520,10 @@ export default function WorkflowsPage() {
                     return (
                       <div
                         key={template.id}
-                        className="group relative flex flex-col border-r border-b border-zinc-200 bg-bg-light-lm p-6 transition-all hover:bg-slate-50/50 dark:border-zinc-800 dark:bg-bg-light/10 dark:hover:bg-bg-light/20"
+                        className="group relative flex min-w-0 flex-col overflow-hidden border-r border-b border-zinc-200 bg-bg-light-lm p-6 transition-all hover:bg-slate-50/50 dark:border-zinc-800 dark:bg-bg-light/10 dark:hover:bg-bg-light/20"
                       >
-                        <div className="mb-4 flex items-center justify-between">
-                          <div className="flex items-center gap-2">
+                        <div className="mb-4 flex min-w-0 items-center justify-between gap-2">
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
                              <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-bold uppercase tracking-wider bg-slate-100/50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700">{category}</Badge>
                              {renderTriggerBadge(template)}
                           </div>

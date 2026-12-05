@@ -1,10 +1,19 @@
-Ignitic
-Copyright (c) 2026 Ignitic AI
+PulseOps AI
+Copyright (c) 2026 Akash Jadon (https://akashworks.online)
 
-This product is licensed under the Ignitic Open Source License (Apache License
-2.0 with additional conditions). See the LICENSE file for details.
+This repository is a substantially diverged fork based on Ignitic:
+Ignitic — Copyright (c) 2026 Ignitic AI
 
-The Ignitic name and logos are trademarks of Ignitic AI. See TRADEMARK.md.
+In accordance with the Ignitic Open Source License (Apache License 2.0 with
+additional conditions — see LICENSE) and TRADEMARK.md ("Forks"):
+- The user-facing brand, logos, and product identity have been rebranded to
+  PulseOps AI to reflect substantial architectural divergence.
+- Substantial modifications and new modules (Vercel Serverless Multi-Agent &
+  MCP Runtime, Scoped RBAC & SHA-256 HMAC Audit Ledger, Financial/Outbound
+  HITL Approval Queue, Reliability Eval Benchmark Suite, and Operator Runbooks)
+  carry additional notices Copyright (c) 2026 Akash Jadon.
+- All upstream copyright, patent, trademark, and attribution notices from the
+  original Ignitic distribution remain preserved in LICENSE and this NOTICE.
 
 This product includes third-party software whose licenses are listed in each
 application's dependency manifest (apps/*/go.mod, apps/*/package.json,
