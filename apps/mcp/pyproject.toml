@@ -90,7 +90,7 @@ dependencies = [
     "starlette==0.47.3",
     "typing-extensions==4.14.1",
     "typing-inspection==0.4.1",
-    "tzdata==2025.2",
+    "tzdata==2026.6",
     "urllib3==2.5.0",
     "uvicorn==0.35.0",
     "werkzeug==3.1.1",
