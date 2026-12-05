@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { ToolBrandIcon } from '@/components/AppIcons';
+import { ClientTime } from '@/components/ClientTime';
 import WorkflowBlueprint, {
   type WorkflowApp,
   type WorkflowGraph,
@@ -22,7 +23,6 @@ import WorkflowBlueprint, {
 import { useWorkspace } from '@/components/WorkspaceProvider';
 import { parseN8nWorkflowJson, SAMPLE_N8N_IMPORT_JSON } from '@/lib/n8n';
 import type { WorkflowItem } from '@/lib/types';
-import { formatRelativeTime } from '@/lib/workspace-store';
 
 const SLACK_SVG_DATA =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23E01E5A' d='M6 15a2 2 0 1 1-2-2h2v2zm1 0a2 2 0 1 1 4 0v5a2 2 0 1 1-4 0v-5z'/%3E%3Cpath fill='%2336C5F0' d='M9 6a2 2 0 1 1 2-2v2H9zm0 1a2 2 0 1 1 0 4H4a2 2 0 1 1 0-4h5z'/%3E%3Cpath fill='%232EB67D' d='M18 9a2 2 0 1 1 2 2h-2V9zm-1 0a2 2 0 1 1-4 0V4a2 2 0 1 1 4 0v5z'/%3E%3Cpath fill='%23ECB22E' d='M15 18a2 2 0 1 1-2 2v-2h2zm0-1a2 2 0 1 1 0-4h5a2 2 0 1 1 0 4h-5z'/%3E%3C/svg%3E";
@@ -251,30 +251,30 @@ export default function WorkflowsPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-nowrap items-center gap-2 shrink-0">
             <div className="flex rounded-xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg-light p-1 shadow-xs">
               <button
                 type="button"
                 onClick={() => setViewMode('table')}
-                className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium cursor-pointer ${
+                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium cursor-pointer ${
                   viewMode === 'table'
                     ? 'bg-bg-lm dark:bg-bg text-text-lm dark:text-text shadow-xs'
                     : 'text-text-muted-lm dark:text-text-muted'
                 }`}
               >
-                <List className="h-4 w-4" />
+                <List className="h-3.5 w-3.5" />
                 <span>Table</span>
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode('grid')}
-                className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium cursor-pointer ${
+                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium cursor-pointer ${
                   viewMode === 'grid'
                     ? 'bg-bg-lm dark:bg-bg text-text-lm dark:text-text shadow-xs'
                     : 'text-text-muted-lm dark:text-text-muted'
                 }`}
               >
-                <LayoutGrid className="h-4 w-4" />
+                <LayoutGrid className="h-3.5 w-3.5" />
                 <span>Grid</span>
               </button>
             </div>
@@ -282,18 +282,18 @@ export default function WorkflowsPage() {
             <button
               type="button"
               onClick={() => setCreateOpen(true)}
-              className="inline-flex h-10 items-center gap-2 rounded-lg border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg-light px-3.5 text-xs font-semibold text-text-lm dark:text-text hover:border-[#0056D2] cursor-pointer"
+              className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg-light px-3 text-xs font-semibold text-text-lm dark:text-text hover:border-[#0056D2] cursor-pointer"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-3.5 w-3.5" />
               <span>Create Workflow</span>
             </button>
 
             <button
               type="button"
               onClick={() => setImportOpen(true)}
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0056D2] hover:bg-[#0044A8] px-4 text-xs font-semibold text-white shadow-xs cursor-pointer"
+              className="inline-flex h-9 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg bg-[#0056D2] hover:bg-[#0044A8] px-3.5 text-xs font-semibold text-white shadow-xs cursor-pointer"
             >
-              <Upload className="h-4 w-4" />
+              <Upload className="h-3.5 w-3.5" />
               <span>Import Workflow</span>
             </button>
           </div>
@@ -373,7 +373,8 @@ export default function WorkflowsPage() {
 
                   <div className="flex items-center justify-between pt-3 border-t border-border-lm/60 dark:border-border text-[11px] font-mono text-text-muted-lm dark:text-text-muted">
                     <span>
-                      {wf.nodes.length} nodes · {wf.runCount} runs
+                      {wf.nodes.length} {wf.nodes.length === 1 ? 'node' : 'nodes'} · {wf.runCount}{' '}
+                      {wf.runCount === 1 ? 'run' : 'runs'}
                     </span>
                     <span
                       className={
@@ -563,7 +564,7 @@ export default function WorkflowsPage() {
                       {ex.hmacDigest.slice(0, 16)}…
                     </td>
                     <td className="py-2.5 font-mono text-text-muted-lm dark:text-text-muted">
-                      {formatRelativeTime(ex.executedAt)}
+                      <ClientTime iso={ex.executedAt} />
                     </td>
                   </tr>
                 ))}

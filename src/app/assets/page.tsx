@@ -15,9 +15,9 @@ import {
   X,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { ClientTime } from '@/components/ClientTime';
 import { useWorkspace } from '@/components/WorkspaceProvider';
 import type { AssetItem } from '@/lib/types';
-import { formatRelativeTime } from '@/lib/workspace-store';
 
 export default function AssetsPage() {
   const { snapshot, activeOrg, addAsset, deleteAsset } = useWorkspace();
@@ -230,7 +230,7 @@ export default function AssetsPage() {
                           <div className="text-xs font-semibold truncate">{asset.name}</div>
                           <div className="text-[10px] font-mono text-text-muted-lm dark:text-text-muted">
                             {asset.kind.toUpperCase()} · {asset.sizeBytes} bytes ·{' '}
-                            {formatRelativeTime(asset.updatedAt)}
+                            <ClientTime iso={asset.updatedAt} />
                           </div>
                         </div>
                       </div>

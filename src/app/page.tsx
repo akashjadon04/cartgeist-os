@@ -342,9 +342,17 @@ export default function DashboardPage() {
                 <div className="text-6xl font-semibold text-text-lm dark:text-text leading-none tabular-nums">
                   {activeAgents.length}
                 </div>
-                <div className="inline-flex items-center gap-1.5 text-xs text-success-lm dark:text-success border border-success-lm/30 dark:border-success/30 rounded-full px-3 py-1 mb-1">
-                  <TrendingUp className="w-3.5 h-3.5" />
-                  <span className="font-semibold">+12% vs last month</span>
+                <div className="flex flex-col items-end gap-1 mb-1">
+                  <div className="inline-flex items-center gap-1.5 text-xs text-success-lm dark:text-success border border-success-lm/30 dark:border-success/30 rounded-full px-3 py-1">
+                    <TrendingUp className="w-3.5 h-3.5" />
+                    <span className="font-semibold">+12% vs last month</span>
+                  </div>
+                  <Link
+                    href="/agents_and_tools"
+                    className="text-[11px] font-mono text-primary-lm dark:text-primary hover:underline"
+                  >
+                    Showing {Math.min(6, snapshot.agents.length)} of {snapshot.agents.length} total ({activeAgents.length} active) →
+                  </Link>
                 </div>
               </div>
             </div>
@@ -370,7 +378,8 @@ export default function DashboardPage() {
                     </span>
                   </div>
                   <p className="text-sm font-semibold text-success-lm dark:text-success mt-3">
-                    {agent.metrics.successRate}% · {agent.tools.length} tools
+                    {agent.metrics.successRate}% · {agent.tools.length}{' '}
+                    {agent.tools.length === 1 ? 'tool' : 'tools'}
                   </p>
                 </Link>
               ))}
@@ -395,7 +404,7 @@ export default function DashboardPage() {
               </div>
               <div className="p-4 rounded-xl bg-bg-light-lm dark:bg-bg-light">
                 <div className="text-3xl font-semibold leading-none tabular-nums text-success-lm dark:text-success">
-                  {totalToolCalls.toLocaleString()}
+                  {totalToolCalls.toLocaleString('en-US')}
                 </div>
                 <div className="text-xs text-text-muted-lm dark:text-text-muted mt-2 uppercase tracking-wide">
                   Tool Executions

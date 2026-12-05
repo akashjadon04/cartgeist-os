@@ -308,7 +308,7 @@ export default function OrganizationDetailPage({
               <div>
                 <h2 className="text-base font-semibold">{org.plan}</h2>
                 <p className="text-xs text-text-muted-lm dark:text-text-muted">
-                  {org.usedCredits.toLocaleString()} of {org.totalCredits.toLocaleString()} credits consumed ({pct}%)
+                  {org.usedCredits.toLocaleString('en-US')} of {org.totalCredits.toLocaleString('en-US')} credits consumed ({pct}%)
                 </p>
               </div>
               <span className="px-3 py-1 rounded-full bg-[#0056D2]/15 border border-[#0056D2]/30 text-xs font-mono font-semibold text-[#0056D2] dark:text-primary">
@@ -332,7 +332,7 @@ export default function OrganizationDetailPage({
                       <span className="font-medium">{item.label}</span>
                       <span className="font-mono text-text-muted-lm dark:text-text-muted">{share}%</span>
                     </div>
-                    <div className="text-lg font-semibold">{item.value.toLocaleString()} credits</div>
+                    <div className="text-lg font-semibold">{item.value.toLocaleString('en-US')} credits</div>
                     <div className="h-1.5 rounded-full bg-border-lm/40 dark:bg-border overflow-hidden">
                       <div className={`h-full ${item.color}`} style={{ width: `${share}%` }} />
                     </div>

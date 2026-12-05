@@ -91,7 +91,7 @@ const nodeTypes = {
 
 function layoutWithDagre(nodes: Node[], edges: Edge[], direction: 'TB' | 'LR') {
   const g = new dagre.graphlib.Graph().setDefaultEdgeLabel(() => ({}));
-  g.setGraph({ rankdir: direction, ranksep: direction === 'LR' ? 170 : 125, nodesep: 42 });
+  g.setGraph({ rankdir: direction, ranksep: direction === 'LR' ? 165 : 120, nodesep: 28, marginx: 24, marginy: 24 });
 
   for (const node of nodes) {
     const isTool = node.type === 'tool';
@@ -190,7 +190,7 @@ export function AgentsGraphView({ agents }: { agents: SpecialistAgent[] }) {
         edges={edges}
         nodeTypes={nodeTypes}
         fitView
-        fitViewOptions={{ padding: 0.28, maxZoom: 0.9 }}
+        fitViewOptions={{ padding: 0.36, maxZoom: 0.85 }}
         proOptions={{ hideAttribution: true }}
       >
         <Background gap={20} size={1} />

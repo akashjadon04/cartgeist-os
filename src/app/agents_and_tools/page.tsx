@@ -24,17 +24,20 @@ import type { AgentTool } from '@/lib/types';
 
 const VERIFIED_IDS = new Set([
   'agent-supervisor',
-  'agent-research',
-  'agent-analyst',
-  'agent-marketing',
-  'agent-seo',
   'agent-shopify',
+  'agent-product-researcher',
   'agent-hubspot',
-  'agent-gdrive',
-  'agent-meta',
-  'agent-email',
   'agent-support',
-  'agent-ads',
+  'agent-marketer',
+  'agent-seo',
+  'agent-business-analyst',
+  'agent-analytics',
+  'agent-meta-ads',
+  'agent-google-ads',
+  'agent-email',
+  'agent-facebook',
+  'agent-instagram',
+  'agent-gdrive',
 ]);
 
 export default function AgentsAndToolsPage() {
@@ -59,7 +62,7 @@ export default function AgentsAndToolsPage() {
   const filteredAgents = useMemo(() => {
     const q = search.trim().toLowerCase();
     return snapshot.agents.filter((ag) => {
-      const isVerified = VERIFIED_IDS.has(ag.id) || ag.id.startsWith('agent-');
+      const isVerified = VERIFIED_IDS.has(ag.id);
       if (agentFilter === 'verified' && !isVerified) return false;
       if (agentFilter === 'custom' && isVerified) return false;
       if (!q) return true;
@@ -262,7 +265,7 @@ export default function AgentsAndToolsPage() {
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs text-text-muted-lm dark:text-text-muted">
-                {filteredAgents.length} agents
+                {filteredAgents.length} {filteredAgents.length === 1 ? 'agent' : 'agents'}
                 {slideCount > 1 && ` · slide ${safeSlide + 1} of ${slideCount}`}
               </p>
               <div className="flex items-center gap-1.5">
@@ -324,7 +327,9 @@ export default function AgentsAndToolsPage() {
                       {agent.description}
                     </p>
                     <div className="mt-4 flex items-center justify-between text-xs font-mono text-text-muted-lm dark:text-text-muted pt-3 border-t border-border-lm/60 dark:border-border">
-                      <span>{agent.tools.length} tools</span>
+                      <span>
+                        {agent.tools.length} {agent.tools.length === 1 ? 'tool' : 'tools'}
+                      </span>
                       <span className="text-success-lm dark:text-success font-semibold">
                         {agent.metrics.successRate}% ok
                       </span>

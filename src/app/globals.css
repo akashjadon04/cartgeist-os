@@ -95,6 +95,11 @@ html.light {
   box-sizing: border-box;
 }
 
+html.theme-switching,
+html.theme-switching * {
+  transition: none !important;
+}
+
 html,
 body {
   background-color: var(--cg-bg);

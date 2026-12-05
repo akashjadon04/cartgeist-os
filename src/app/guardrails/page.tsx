@@ -274,7 +274,7 @@ export default function GuardrailsPage() {
               </button>
             </div>
 
-            <pre className="p-3.5 rounded-xl border border-border-lm dark:border-border bg-bg-dark text-sky-300 font-mono text-[11px] max-h-60 overflow-auto">
+            <pre className="p-3.5 rounded-xl border border-border-lm dark:border-border bg-bg-dark text-sky-300 font-mono text-[11px] max-h-60 overflow-y-auto whitespace-pre-wrap break-all">
               {mcpResult}
             </pre>
           </div>

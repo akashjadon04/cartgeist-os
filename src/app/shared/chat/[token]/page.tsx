@@ -4,9 +4,9 @@ import React, { use } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { CartGeistLogoMark, OperatorAvatarSvg } from '@/components/AppIcons';
+import { ClientTime } from '@/components/ClientTime';
 import { RichText } from '@/components/RichText';
 import { useWorkspace } from '@/components/WorkspaceProvider';
-import { formatRelativeTime } from '@/lib/workspace-store';
 
 export default function SharedChatPage({
   params,
@@ -85,7 +85,7 @@ export default function SharedChatPage({
                           {isUser ? 'Akash Jadon' : msg.agentName || 'CartGeist Supervisor'}
                         </span>
                         <span className="text-[10px] font-mono text-text-muted-lm dark:text-text-muted">
-                          {formatRelativeTime(msg.createdAt)}
+                          <ClientTime iso={msg.createdAt} />
                         </span>
                       </div>
                       <RichText content={msg.content} />

@@ -8,6 +8,7 @@ import {
   Check,
   Copy,
   ExternalLink,
+  Network,
   PanelRight,
   Plus,
   Share2,
@@ -16,11 +17,12 @@ import {
   X,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { AgentsGraphView } from '@/components/AgentsGraphView';
+import { ClientTime } from '@/components/ClientTime';
 import { PromptBox } from '@/components/PromptBox';
 import { RichText } from '@/components/RichText';
 import { useWorkspace } from '@/components/WorkspaceProvider';
 import type { ToolCallTrace, UploadedFileMeta } from '@/lib/types';
-import { formatRelativeTime } from '@/lib/workspace-store';
 
 export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
   const router = useRouter();
@@ -28,6 +30,7 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
 
   const [busy, setBusy] = useState(false);
   const [showAgentsDrawer, setShowAgentsDrawer] = useState(true);
+  const [showGraph, setShowGraph] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [shareToken, setShareToken] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -108,6 +111,18 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
             )}
             <button
               type="button"
+              onClick={() => setShowGraph((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${
+                showGraph
+                  ? 'border-[#0056D2] bg-[#0056D2] text-white'
+                  : 'border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg-light hover:border-[#0056D2]'
+              }`}
+            >
+              <Network className="w-3.5 h-3.5" />
+              <span>{showGraph ? 'Transcript' : 'Graph'}</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setShowAgentsDrawer((v) => !v)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg-light text-xs font-medium hover:border-[#0056D2] cursor-pointer"
             >
@@ -147,7 +162,9 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
                     </div>
                     <div className="flex items-center justify-between text-[10px] font-mono text-text-muted-lm dark:text-text-muted mt-1">
                       <span>{t.messages.length} msgs</span>
-                      <span>{formatRelativeTime(t.updatedAt)}</span>
+                      <span>
+                        <ClientTime iso={t.updatedAt} />
+                      </span>
                     </div>
                   </Link>
                 );
@@ -155,8 +172,11 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
             </div>
           </aside>
 
-          {/* Center Messages + Bottom Prompt Composer */}
-          <div className={`${showAgentsDrawer ? 'lg:col-span-6' : 'lg:col-span-9'} space-y-4`}>
+          {/* Center Messages or Agent Routing Graph + Bottom Prompt Composer */}
+          <div className={`${showAgentsDrawer ? 'lg:col-span-6' : 'lg:col-span-9'} space-y-4 min-w-0`}>
+            {showGraph ? (
+              <AgentsGraphView agents={snapshot.agents} />
+            ) : (
             <div className="rounded-xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg p-4 sm:p-5 min-h-[340px] max-h-[440px] overflow-y-auto space-y-4">
               {!activeThread || activeThread.messages.length === 0 ? (
                 <div className="py-16 text-center space-y-2">
@@ -180,7 +200,9 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
                           {isUser ? snapshot.profile.name : msg.agentName || 'ASSISTANT'}
                         </span>
                         <span>·</span>
-                        <span>{formatRelativeTime(msg.createdAt)}</span>
+                        <span>
+                          <ClientTime iso={msg.createdAt} />
+                        </span>
                       </div>
 
                       <div
@@ -220,6 +242,7 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
                 })
               )}
             </div>
+            )}
 
             <PromptBox
               placeholder="Type a message..."
@@ -257,7 +280,15 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
                         <span className="text-xs font-bold text-text-lm dark:text-text truncate">
                           {tc.agentName}
                         </span>
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold uppercase bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold uppercase border ${
+                            tc.status === 'paused_hitl'
+                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                              : tc.status === 'blocked_guardrail'
+                                ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
+                                : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                          }`}
+                        >
                           {tc.status}
                         </span>
                       </div>
@@ -273,7 +304,7 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
                         <summary className="cursor-pointer font-mono text-text-muted-lm dark:text-text-muted hover:text-text-lm dark:hover:text-text">
                           JSON Input / Output
                         </summary>
-                        <pre className="mt-1.5 p-2 rounded-lg bg-bg-light-lm dark:bg-bg-dark border border-border-lm dark:border-border text-[10px] overflow-x-auto">
+                        <pre className="mt-1.5 p-2 rounded-lg bg-bg-light-lm dark:bg-bg-dark border border-border-lm dark:border-border text-[10px] whitespace-pre-wrap break-words max-h-48 overflow-y-auto">
                           {JSON.stringify({ input: tc.input, output: tc.output }, null, 2)}
                         </pre>
                       </details>

@@ -18,11 +18,11 @@ import {
   X,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { ClientTime } from '@/components/ClientTime';
 import { ProviderGlyph } from '@/components/AppIcons';
 import { useWorkspace } from '@/components/WorkspaceProvider';
 import { SECRET_PROVIDER_SCHEMAS } from '@/lib/catalog';
 import type { SecretProviderKey } from '@/lib/types';
-import { formatRelativeTime } from '@/lib/workspace-store';
 
 const PROVIDERS = Object.keys(SECRET_PROVIDER_SCHEMAS) as SecretProviderKey[];
 
@@ -353,7 +353,7 @@ export default function SecretsPage() {
 
                                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                                   <span className="text-[11px] font-mono text-text-muted-lm dark:text-text-muted">
-                                    Scope: {sec.orgName} · Updated {formatRelativeTime(sec.lastUpdated)}
+                                    Scope: {sec.orgName} · Updated <ClientTime iso={sec.lastUpdated} />
                                   </span>
                                   <div className="flex items-center gap-2">
                                     <button

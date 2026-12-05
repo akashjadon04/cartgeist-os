@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -71,6 +71,15 @@ export function AppShell({
   const [inviteName, setInviteName] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<'Operator' | 'Admin' | 'Viewer'>('Operator');
+
+  useEffect(() => {
+    if (!inviteOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setInviteOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [inviteOpen]);
 
   const pendingHitlCount = snapshot.hitlQueue.filter((h) => h.status === 'pending').length;
 
@@ -175,9 +184,9 @@ export function AppShell({
 
   return (
     <div className="min-h-screen flex bg-bg-dark-lm dark:bg-bg-dark text-text-lm dark:text-text font-generalSans">
-      {/* Desktop OG Sidebar */}
+      {/* Desktop OG Sidebar (sticky on scroll) */}
       <aside
-        className={`hidden lg:flex lg:flex-col shrink-0 border-r border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg-light transition-all duration-200 ${
+        className={`hidden lg:flex lg:flex-col lg:sticky lg:top-0 lg:h-screen shrink-0 border-r border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg-light transition-[width] duration-200 ${
           isCollapsed ? 'w-[68px]' : 'w-[248px]'
         }`}
       >
@@ -376,7 +385,12 @@ export function AppShell({
 
       {/* OG Invite Members Modal */}
       {inviteOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Invite Members"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        >
           <div className="fixed inset-0 bg-black/60 backdrop-blur-xs" onClick={() => setInviteOpen(false)} />
           <div className="relative z-10 w-full max-w-md rounded-xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">

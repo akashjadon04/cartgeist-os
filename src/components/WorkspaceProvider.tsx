@@ -126,8 +126,12 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       const next = prev === 'dark' ? 'light' : 'dark';
       try {
         localStorage.setItem('cartgeist_theme', next);
-        document.documentElement.classList.remove('dark', 'light');
-        document.documentElement.classList.add(next);
+        const root = document.documentElement;
+        root.classList.add('theme-switching');
+        root.classList.remove('dark', 'light');
+        root.classList.add(next);
+        void root.offsetHeight;
+        requestAnimationFrame(() => root.classList.remove('theme-switching'));
       } catch {
         // ignore
       }
@@ -784,7 +788,29 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
                     ...t,
                     updatedAt: updatedItem.resolvedAt ?? new Date().toISOString(),
                     messages: [
-                      ...t.messages,
+                      ...t.messages.map((m) =>
+                        m.toolCalls?.length
+                          ? {
+                              ...m,
+                              toolCalls: m.toolCalls.map((tc) =>
+                                tc.status === 'paused_hitl' &&
+                                (tc.toolName === updatedItem.toolName || m.hitlRequestId === hitlId)
+                                  ? {
+                                      ...tc,
+                                      status:
+                                        decision === 'approved'
+                                          ? ('completed' as const)
+                                          : ('blocked_guardrail' as const),
+                                      output:
+                                        decision === 'approved' && data.executionResult
+                                          ? data.executionResult
+                                          : { ...tc.output, hitlDecision: decision },
+                                    }
+                                  : tc
+                              ),
+                            }
+                          : m
+                      ),
                       {
                         id: `m-hitl-${Date.now().toString(36)}`,
                         role: 'assistant',

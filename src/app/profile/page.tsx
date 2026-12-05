@@ -9,9 +9,10 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { ClientTime } from '@/components/ClientTime';
 import { OperatorAvatarSvg } from '@/components/AppIcons';
 import { useWorkspace } from '@/components/WorkspaceProvider';
-import { formatRelativeTime } from '@/lib/workspace-store';
+import { formatAbsoluteDate } from '@/lib/workspace-store';
 
 export default function ProfilePage() {
   const { snapshot, hydrated, activeOrg, updateProfile, resetWorkspace } = useWorkspace();
@@ -93,8 +94,8 @@ export default function ProfilePage() {
               </p>
               <div className="flex flex-wrap gap-4 mt-2 font-mono text-[11px] text-text-muted-lm dark:text-text-muted">
                 <span>Org: {activeOrg.name} ({activeOrg.id})</span>
-                <span>Joined: {new Date(snapshot.profile.joinedAt).toLocaleDateString()}</span>
-                <span>Last Active: {formatRelativeTime(snapshot.profile.lastActiveAt)}</span>
+                <span>Joined: {formatAbsoluteDate(snapshot.profile.joinedAt)}</span>
+                <span>Last Active: <ClientTime iso={snapshot.profile.lastActiveAt} /></span>
               </div>
             </div>
           </div>

@@ -16,7 +16,7 @@ function renderInline(line: string) {
       return (
         <code
           key={i}
-          className="px-1.5 py-0.5 rounded bg-bg-lm dark:bg-bg-light border border-border-lm dark:border-border font-mono text-[11.5px] text-text-lm dark:text-text"
+          className="inline px-1 py-0.5 rounded bg-bg-lm dark:bg-bg-light border border-border-lm dark:border-border font-mono text-[11.5px] text-text-lm dark:text-text break-words"
         >
           {tok.slice(1, -1)}
         </code>

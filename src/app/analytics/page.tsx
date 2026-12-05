@@ -33,8 +33,8 @@ import {
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { OG_PRIMARY } from '@/components/AppIcons';
+import { ClientTime } from '@/components/ClientTime';
 import { useWorkspace } from '@/components/WorkspaceProvider';
-import { formatRelativeTime } from '@/lib/workspace-store';
 
 type ChartKind = 'bar' | 'line' | 'pie' | 'hbar';
 
@@ -87,8 +87,18 @@ export default function AnalyticsPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [fullscreenWidget]);
 
+  const orgMultiplier = useMemo(() => {
+    const baseCredits = Math.max(1, snapshot.organizations[0]?.usedCredits || 18420);
+    return activeOrg.id === snapshot.organizations[0]?.id
+      ? 1
+      : Math.max(0.15, Number((Math.max(1200, activeOrg.usedCredits) / baseCredits).toFixed(2)));
+  }, [activeOrg, snapshot.organizations]);
+
+  const rangeMultiplier = range === '7d' ? 1 : range === '14d' ? 1.85 : 3.4;
+
   const seriesData = useMemo(() => {
-    const scale = agentScope === 'all' ? 1 : 0.42;
+    const scopeScale = agentScope === 'all' ? 1 : 0.42;
+    const scale = scopeScale * orgMultiplier;
     const base =
       range === '7d'
         ? BASE_SERIES
@@ -103,7 +113,7 @@ export default function AnalyticsPage() {
               ...BASE_SERIES.map((d) => ({ ...d, label: `W3-${d.label}` })),
             ];
     return base.map((d) => ({ ...d, runs: Math.max(4, Math.round(d.runs * scale)) }));
-  }, [range, agentScope]);
+  }, [range, agentScope, orgMultiplier]);
 
   const scopedAgents = useMemo(
     () =>
@@ -118,21 +128,37 @@ export default function AnalyticsPage() {
       [...scopedAgents]
         .sort((a, b) => b.metrics.calls - a.metrics.calls)
         .slice(0, 6)
-        .map((a) => ({ label: a.name.replace(' Agent', ''), runs: a.metrics.calls })),
-    [scopedAgents]
+        .map((a) => ({
+          label: a.name.replace(' Agent', ''),
+          runs: Math.max(1, Math.round(a.metrics.calls * orgMultiplier * rangeMultiplier)),
+        })),
+    [scopedAgents, orgMultiplier, rangeMultiplier]
   );
 
   const categoryShareData = useMemo(() => {
     const counts = new Map<string, number>();
     for (const a of scopedAgents) {
-      counts.set(a.category, (counts.get(a.category) ?? 0) + a.metrics.calls);
+      counts.set(
+        a.category,
+        (counts.get(a.category) ?? 0) + Math.max(1, Math.round(a.metrics.calls * orgMultiplier * rangeMultiplier))
+      );
     }
     return Array.from(counts.entries()).map(([label, runs]) => ({ label, runs }));
-  }, [scopedAgents]);
+  }, [scopedAgents, orgMultiplier, rangeMultiplier]);
 
-  const totalCalls = scopedAgents.reduce((sum, ag) => sum + ag.metrics.calls, 0) + snapshot.executions.length;
+  const totalCalls = Math.round(
+    (scopedAgents.reduce((sum, ag) => sum + ag.metrics.calls, 0) + snapshot.executions.length) *
+      orgMultiplier *
+      rangeMultiplier
+  );
   const avgDurationMs = snapshot.executions.length
-    ? Math.round(snapshot.executions.reduce((s, e) => s + e.durationMs, 0) / snapshot.executions.length)
+    ? Math.max(
+        32,
+        Math.round(
+          (snapshot.executions.reduce((s, e) => s + e.durationMs, 0) / snapshot.executions.length) *
+            (activeOrg.id === snapshot.organizations[0]?.id ? 1 : 0.92)
+        )
+      )
     : 94;
   const totalRuntimeSec = ((totalCalls * avgDurationMs) / 1000).toFixed(1);
 
@@ -241,7 +267,7 @@ export default function AnalyticsPage() {
     <AppShell hideHeaderTitle>
       <div className="space-y-6 pb-8">
         {/* OG Insights / Analytics Header & Action Bar */}
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary-lm dark:text-primary">
               Insights
@@ -347,10 +373,10 @@ export default function AnalyticsPage() {
               <Cpu className="h-4 w-4 text-[#0056D2] dark:text-primary" />
             </div>
             <div className="text-3xl font-semibold text-text-lm dark:text-text tabular-nums">
-              {totalCalls.toLocaleString()}
+              {totalCalls.toLocaleString('en-US')}
             </div>
             <div className="text-[11px] font-mono text-text-muted-lm dark:text-text-muted">
-              Across {scopedAgents.length} specialist(s) · {range}
+              Across {scopedAgents.length} {scopedAgents.length === 1 ? 'specialist' : 'specialists'} · {range} · {activeOrg.name}
             </div>
           </div>
 
@@ -480,7 +506,7 @@ export default function AnalyticsPage() {
                     </td>
                     <td className="py-2.5 pr-4 font-mono">{ex.durationMs}ms</td>
                     <td className="py-2.5 text-text-muted-lm dark:text-text-muted">
-                      {formatRelativeTime(ex.executedAt)}
+                      <ClientTime iso={ex.executedAt} />
                     </td>
                   </tr>
                 ))}

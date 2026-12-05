@@ -16,11 +16,11 @@ import {
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { AgentGlyph, ToolBrandIcon } from '@/components/AppIcons';
+import { ClientTime } from '@/components/ClientTime';
 import { useWorkspace } from '@/components/WorkspaceProvider';
 import { simulateToolOutput } from '@/lib/agent-engine';
 import { SUPPORTED_MODELS } from '@/lib/catalog';
 import type { AgentTool, SpecialistAgent, ToolScope } from '@/lib/types';
-import { formatRelativeTime } from '@/lib/workspace-store';
 
 export default function AgentDetailPage({
   params,
@@ -269,7 +269,7 @@ export default function AgentDetailPage({
                     {res && (
                       <div className="rounded-lg border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg p-3 text-xs font-mono space-y-1">
                         <div className="text-success-lm dark:text-success font-semibold">
-                          Executed in {res.latencyMs}ms · {formatRelativeTime(res.ranAt)}
+                          Executed in {res.latencyMs}ms · <ClientTime iso={res.ranAt} />
                         </div>
                         <pre className="overflow-x-auto whitespace-pre-wrap text-[11px] text-text-lm dark:text-text">
                           {JSON.stringify(res.output, null, 2)}
