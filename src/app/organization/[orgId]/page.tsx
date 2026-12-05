@@ -1,6 +1,6 @@
 'use client';
 
-import React, { use, useState } from 'react';
+import React, { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -24,6 +24,7 @@ export default function OrganizationDetailPage({
   const { orgId } = use(params);
   const {
     snapshot,
+    hydrated,
     updateOrganization,
     inviteOrgMember,
     updateOrgMemberRole,
@@ -45,6 +46,16 @@ export default function OrganizationDetailPage({
   const [brandVoice, setBrandVoice] = useState(org.brandVoice);
   const [targetAudience, setTargetAudience] = useState(org.targetAudience);
   const [savedBusiness, setSavedBusiness] = useState(false);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    setIndustry(org.industry);
+    setDomain(org.domain);
+    setCurrency(org.currency);
+    setTimezone(org.timezone);
+    setBrandVoice(org.brandVoice);
+    setTargetAudience(org.targetAudience);
+  }, [hydrated, org.id, org.industry, org.domain, org.currency, org.timezone, org.brandVoice, org.targetAudience]);
 
   const handleSaveBusiness = (e: React.FormEvent) => {
     e.preventDefault();

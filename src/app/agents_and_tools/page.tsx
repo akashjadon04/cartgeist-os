@@ -197,15 +197,15 @@ export default function AgentsAndToolsPage() {
             <div className="rounded-xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg overflow-hidden">
               <ProjectWorkflowTree
                 theme="auto"
-                clientName="Akash Commerce Ops"
+                clientName="Akash Ops"
                 onboardedDate={`${snapshot.agents.length} Agents · ${totalTools} Tools`}
-                taskTitle="Multi-Agent Delegation & HITL"
+                taskTitle="Agent HITL Routing"
                 notesTitle="Scoped MCP Policy"
                 notesUpdated="Live RBAC"
                 notesPreview="Read / Write / Guarded ($100 Cap)"
-                subtasksHeading="Orchestration Sub-steps"
-                subtaskTitle={selectedAgent?.tools[0]?.name || 'shopify_get_products'}
-                rolesPillLabel="Active Swarm Owners"
+                subtasksHeading="Orchestration Steps"
+                subtaskTitle={selectedAgent?.tools[0]?.name.slice(0, 24) || 'route_intent'}
+                rolesPillLabel="Swarm Owners"
                 pmRoleTitle={selectedAgent?.name || 'CartGeist Supervisor'}
                 pmRoleSubtitle="Primary Orchestrator"
                 uxRoleTitle="HITL & Prompt Shield"

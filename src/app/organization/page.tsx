@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -20,6 +20,7 @@ import type { OrganizationMember } from '@/lib/types';
 export default function OrganizationPage() {
   const {
     snapshot,
+    hydrated,
     activeOrg,
     setActiveOrgId,
     inviteOrgMember,
@@ -38,6 +39,13 @@ export default function OrganizationPage() {
   const [profTitle, setProfTitle] = useState(snapshot.profile.title);
   const [profLocation, setProfLocation] = useState(snapshot.profile.location);
   const [profileSaved, setProfileSaved] = useState(false);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    setProfName(snapshot.profile.name);
+    setProfTitle(snapshot.profile.title);
+    setProfLocation(snapshot.profile.location);
+  }, [hydrated, snapshot.profile.name, snapshot.profile.title, snapshot.profile.location]);
 
   const handleInviteSubmit = (e: React.FormEvent) => {
     e.preventDefault();

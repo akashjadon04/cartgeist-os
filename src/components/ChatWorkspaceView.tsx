@@ -157,7 +157,7 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
 
           {/* Center Messages + Bottom Prompt Composer */}
           <div className={`${showAgentsDrawer ? 'lg:col-span-6' : 'lg:col-span-9'} space-y-4`}>
-            <div className="rounded-xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg p-4 sm:p-5 min-h-[420px] max-h-[580px] overflow-y-auto space-y-4">
+            <div className="rounded-xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg p-4 sm:p-5 min-h-[340px] max-h-[440px] overflow-y-auto space-y-4">
               {!activeThread || activeThread.messages.length === 0 ? (
                 <div className="py-16 text-center space-y-2">
                   <div className="text-sm font-bold text-text-lm dark:text-text">

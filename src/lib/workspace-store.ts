@@ -1,7 +1,7 @@
 import { createInitialSnapshot } from './catalog';
 import type { WorkspaceSnapshot } from './types';
 
-export const WORKSPACE_STORAGE_KEY = 'cartgeist_workspace_v1';
+export const WORKSPACE_STORAGE_KEY = 'cartgeist_workspace_v2';
 
 export function loadWorkspaceSnapshot(): WorkspaceSnapshot {
   const initial = createInitialSnapshot();

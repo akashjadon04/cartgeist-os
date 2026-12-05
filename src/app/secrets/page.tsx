@@ -69,6 +69,11 @@ export default function SecretsPage() {
   const pageCount = Math.max(1, Math.ceil(visibleSecrets.length / pageSize));
   const pagedSecrets = visibleSecrets.slice(page * pageSize, (page + 1) * pageSize);
 
+  const totalSecretKeys = useMemo(
+    () => visibleSecrets.reduce((sum, s) => sum + Object.keys(s.fields).length, 0),
+    [visibleSecrets]
+  );
+
   const uniqueProviders = useMemo(() => {
     const seen = new Set<SecretProviderKey>();
     visibleSecrets.forEach((s) => seen.add(s.provider));
@@ -169,7 +174,7 @@ export default function SecretsPage() {
               {visibleSecrets.length}
             </div>
             <div className="text-sm text-text-muted-lm dark:text-text-muted">
-              Integration hubs · {visibleSecrets.length} stored secret{visibleSecrets.length === 1 ? '' : 's'}
+              {visibleSecrets.length} connected app{visibleSecrets.length === 1 ? '' : 's'} · {totalSecretKeys} secret key{totalSecretKeys === 1 ? '' : 's'}
             </div>
           </div>
 

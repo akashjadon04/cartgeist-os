@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -42,14 +42,15 @@ interface AnalyticsWidget {
   id: string;
   title: string;
   chartType: ChartKind;
+  metric: 'runs' | 'latency';
   size: 'medium' | 'large' | 'full';
 }
 
 const DEFAULT_WIDGETS: AnalyticsWidget[] = [
-  { id: 'w-throughput', title: 'Agent Runs Over Time', chartType: 'bar', size: 'medium' },
-  { id: 'w-latency', title: 'Average Latency Trend (ms)', chartType: 'line', size: 'medium' },
-  { id: 'w-top-agents', title: 'Top Agents by Calls', chartType: 'hbar', size: 'medium' },
-  { id: 'w-domain-share', title: 'Share by Agent Category', chartType: 'pie', size: 'medium' },
+  { id: 'w-throughput', title: 'Agent Runs Over Time', chartType: 'bar', metric: 'runs', size: 'medium' },
+  { id: 'w-latency', title: 'Average Latency Trend (ms)', chartType: 'line', metric: 'latency', size: 'medium' },
+  { id: 'w-top-agents', title: 'Top Agents by Calls', chartType: 'hbar', metric: 'runs', size: 'medium' },
+  { id: 'w-domain-share', title: 'Share by Agent Category', chartType: 'pie', metric: 'runs', size: 'medium' },
 ];
 
 const PIE_COLORS = ['#0056D2', '#3B82F6', '#6366F1', '#10B981', '#F59E0B', '#EC4899'];
@@ -74,7 +75,17 @@ export default function AnalyticsPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newChartType, setNewChartType] = useState<ChartKind>('bar');
+  const [newMetric, setNewMetric] = useState<'runs' | 'latency'>('runs');
   const [fullscreenWidget, setFullscreenWidget] = useState<AnalyticsWidget | null>(null);
+
+  useEffect(() => {
+    if (!fullscreenWidget) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFullscreenWidget(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [fullscreenWidget]);
 
   const seriesData = useMemo(() => {
     const scale = agentScope === 'all' ? 1 : 0.42;
@@ -136,13 +147,32 @@ export default function AnalyticsPage() {
     if (!newTitle.trim()) return;
     setWidgets((prev) => [
       ...prev,
-      { id: `w-${Date.now().toString(36)}`, title: newTitle.trim(), chartType: newChartType, size: 'medium' },
+      {
+        id: `w-${Date.now().toString(36)}`,
+        title: newTitle.trim(),
+        chartType: newChartType,
+        metric: newMetric,
+        size: 'medium',
+      },
     ]);
     setNewTitle('');
     setAddOpen(false);
   };
 
   const renderChart = (widget: AnalyticsWidget, heightClass = 'h-64') => {
+    const metricKey = widget.metric === 'latency' ? 'latency' : 'runs';
+    const metricLabel = widget.metric === 'latency' ? 'Avg Latency (ms)' : 'Agent Runs';
+    const tooltipProps = {
+      contentStyle: {
+        backgroundColor: '#181825',
+        border: '1px solid #334155',
+        borderRadius: '8px',
+        color: '#f8fafc',
+        fontSize: '12px',
+      },
+      cursor: { fill: 'rgba(59, 130, 246, 0.14)' },
+    };
+
     if (widget.chartType === 'bar') {
       return (
         <div className={`w-full ${heightClass}`}>
@@ -151,9 +181,9 @@ export default function AnalyticsPage() {
               <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.2} />
               <XAxis dataKey="label" tick={{ fontSize: 11 }} />
               <YAxis tick={{ fontSize: 11 }} />
-              <Tooltip />
+              <Tooltip {...tooltipProps} />
               <Legend />
-              <Bar dataKey="runs" name="Agent Runs" fill={OG_PRIMARY} radius={[6, 6, 0, 0]} />
+              <Bar dataKey={metricKey} name={metricLabel} fill={OG_PRIMARY} radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -167,9 +197,9 @@ export default function AnalyticsPage() {
               <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.2} />
               <XAxis dataKey="label" tick={{ fontSize: 11 }} />
               <YAxis tick={{ fontSize: 11 }} />
-              <Tooltip />
+              <Tooltip {...tooltipProps} />
               <Legend />
-              <Line type="monotone" dataKey="latency" name="Avg Latency (ms)" stroke="#38BDF8" strokeWidth={2.5} dot={{ r: 3 }} />
+              <Line type="monotone" dataKey={metricKey} name={metricLabel} stroke="#38BDF8" strokeWidth={2.5} dot={{ r: 3 }} />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -183,7 +213,7 @@ export default function AnalyticsPage() {
               <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.2} />
               <XAxis type="number" tick={{ fontSize: 11 }} />
               <YAxis type="category" dataKey="label" width={115} tick={{ fontSize: 10 }} />
-              <Tooltip />
+              <Tooltip {...tooltipProps} />
               <Bar dataKey="runs" name="Calls" fill="#10B981" radius={[0, 6, 6, 0]} />
             </BarChart>
           </ResponsiveContainer>
@@ -194,7 +224,7 @@ export default function AnalyticsPage() {
       <div className={`w-full ${heightClass}`}>
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
-            <Tooltip />
+            <Tooltip contentStyle={tooltipProps.contentStyle} />
             <Legend />
             <Pie data={categoryShareData} dataKey="runs" nameKey="label" cx="50%" cy="50%" outerRadius={78} label>
               {categoryShareData.map((entry, idx) => (
@@ -283,8 +313,8 @@ export default function AnalyticsPage() {
               onClick={() => setEditMode((v) => !v)}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold cursor-pointer ${
                 editMode
-                  ? 'bg-[#0056D2] text-white'
-                  : 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-[#0056D2] hover:bg-[#0044A8] text-white'
               }`}
             >
               {editMode ? <Check className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
@@ -481,18 +511,31 @@ export default function AnalyticsPage() {
                   className="w-full rounded-lg border border-border-lm dark:border-border bg-bg-lm dark:bg-bg-light px-3 py-2 text-xs"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-medium mb-1">Visualization Type</label>
-                <select
-                  value={newChartType}
-                  onChange={(e) => setNewChartType(e.target.value as ChartKind)}
-                  className="w-full rounded-lg border border-border-lm dark:border-border bg-bg-lm dark:bg-bg-light px-3 py-2 text-xs"
-                >
-                  <option value="bar">Bar Chart</option>
-                  <option value="line">Line Chart</option>
-                  <option value="hbar">Horizontal Bar Chart</option>
-                  <option value="pie">Pie Distribution</option>
-                </select>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium mb-1">Visualization Type</label>
+                  <select
+                    value={newChartType}
+                    onChange={(e) => setNewChartType(e.target.value as ChartKind)}
+                    className="w-full rounded-lg border border-border-lm dark:border-border bg-bg-lm dark:bg-bg-light px-3 py-2 text-xs"
+                  >
+                    <option value="bar">Bar Chart</option>
+                    <option value="line">Line Chart</option>
+                    <option value="hbar">Horizontal Bar Chart</option>
+                    <option value="pie">Pie Distribution</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium mb-1">Metric Series</label>
+                  <select
+                    value={newMetric}
+                    onChange={(e) => setNewMetric(e.target.value as 'runs' | 'latency')}
+                    className="w-full rounded-lg border border-border-lm dark:border-border bg-bg-lm dark:bg-bg-light px-3 py-2 text-xs"
+                  >
+                    <option value="runs">Agent Runs</option>
+                    <option value="latency">Avg Latency (ms)</option>
+                  </select>
+                </div>
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
@@ -520,7 +563,12 @@ export default function AnalyticsPage() {
           <div className="w-full max-w-4xl rounded-xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-semibold">{fullscreenWidget.title}</h3>
-              <button type="button" onClick={() => setFullscreenWidget(null)}>
+              <button
+                type="button"
+                aria-label="Close fullscreen chart"
+                onClick={() => setFullscreenWidget(null)}
+                className="p-1.5 rounded-lg hover:bg-bg-lm dark:hover:bg-bg-light cursor-pointer"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>

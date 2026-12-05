@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   KeyRound,
@@ -14,7 +14,7 @@ import { useWorkspace } from '@/components/WorkspaceProvider';
 import { formatRelativeTime } from '@/lib/workspace-store';
 
 export default function ProfilePage() {
-  const { snapshot, activeOrg, updateProfile, resetWorkspace } = useWorkspace();
+  const { snapshot, hydrated, activeOrg, updateProfile, resetWorkspace } = useWorkspace();
   const [name, setName] = useState(snapshot.profile.name);
   const [title, setTitle] = useState(snapshot.profile.title);
   const [location, setLocation] = useState(snapshot.profile.location);
@@ -24,6 +24,24 @@ export default function ProfilePage() {
   const [byokModel, setByokModel] = useState(snapshot.profile.byokModel);
   const [byokKey, setByokKey] = useState(snapshot.profile.byokKey);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    setName(snapshot.profile.name);
+    setTitle(snapshot.profile.title);
+    setLocation(snapshot.profile.location);
+    setByokProvider(snapshot.profile.byokProvider);
+    setByokModel(snapshot.profile.byokModel);
+    setByokKey(snapshot.profile.byokKey);
+  }, [
+    hydrated,
+    snapshot.profile.name,
+    snapshot.profile.title,
+    snapshot.profile.location,
+    snapshot.profile.byokProvider,
+    snapshot.profile.byokModel,
+    snapshot.profile.byokKey,
+  ]);
 
   const initials = name
     .split(' ')

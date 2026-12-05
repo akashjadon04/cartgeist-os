@@ -1,6 +1,6 @@
 'use client';
 
-import React, { use, useState } from 'react';
+import React, { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Activity,
@@ -28,7 +28,7 @@ export default function AgentDetailPage({
   params: Promise<{ agentId: string }>;
 }) {
   const { agentId } = use(params);
-  const { snapshot, updateAgent, addToolToAgent, recordAuditEvent } = useWorkspace();
+  const { snapshot, hydrated, updateAgent, addToolToAgent, recordAuditEvent } = useWorkspace();
   const agent = snapshot.agents.find((a) => a.id === agentId) ?? snapshot.agents[0];
 
   const [activeTab, setActiveTab] = useState<'tools' | 'calls' | 'performance' | 'scheduling'>('tools');
@@ -38,6 +38,15 @@ export default function AgentDetailPage({
   const [cfgModel, setCfgModel] = useState(agent.model);
   const [cfgStatus, setCfgStatus] = useState<SpecialistAgent['status']>(agent.status);
   const [cfgPrompt, setCfgPrompt] = useState(agent.systemPrompt);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    setCfgName(agent.name);
+    setCfgRole(agent.role);
+    setCfgModel(agent.model);
+    setCfgStatus(agent.status);
+    setCfgPrompt(agent.systemPrompt);
+  }, [hydrated, agent.id, agent.name, agent.role, agent.model, agent.status, agent.systemPrompt]);
 
   const [addToolOpen, setAddToolOpen] = useState(false);
   const [toolName, setToolName] = useState('');

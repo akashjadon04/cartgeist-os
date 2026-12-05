@@ -291,7 +291,7 @@ export default function WorkflowsPage() {
             <button
               type="button"
               onClick={() => setImportOpen(true)}
-              className="inline-flex h-10 items-center gap-2 rounded-[4px] border-2 border-border dark:border-highlight-lm bg-[linear-gradient(180deg,var(--color-bg)_0%,var(--color-bg-dark)_100%)] px-4 text-xs font-medium text-text shadow-md hover:opacity-90 dark:bg-[linear-gradient(180deg,var(--color-bg-light-lm)_0%,var(--color-bg-dark-lm)_100%)] dark:text-text-lm cursor-pointer"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0056D2] hover:bg-[#0044A8] px-4 text-xs font-semibold text-white shadow-xs cursor-pointer"
             >
               <Upload className="h-4 w-4" />
               <span>Import Workflow</span>

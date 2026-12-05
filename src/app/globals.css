@@ -136,3 +136,25 @@ pre,
   background: var(--cg-border-strong);
   border-radius: 999px;
 }
+
+/* Theme ReactFlow Controls cleanly for Obsidian Indigo Dark & Light Modes */
+html.dark .react-flow__controls {
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  border: 1px solid oklch(0.32 0.015 272);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+html.dark .react-flow__controls-button {
+  background-color: oklch(0.15 0 272);
+  color: oklch(0.96 0 272);
+  border-bottom: 1px solid oklch(0.32 0.015 272);
+}
+
+html.dark .react-flow__controls-button:hover {
+  background-color: oklch(0.22 0.015 272);
+}
+
+html.dark .react-flow__controls-button svg {
+  fill: currentColor;
+}

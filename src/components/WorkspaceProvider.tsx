@@ -228,7 +228,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         plan: input.plan || 'Growth Sandbox',
         brandVoice: input.brandVoice || 'Clear, empirical, high-trust editorial tone.',
         targetAudience: 'Modern online commerce buyers.',
-        totalCredits: 25000,
+        totalCredits: input.plan?.toLowerCase().includes('enterprise') ? 50000 : 25000,
         usedCredits: 0,
         creditBreakdown: { agentRuns: 0, toolCalls: 0, workflows: 0, evals: 0 },
         members: [
@@ -865,6 +865,11 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     const fresh = createInitialSnapshot();
     saveWorkspaceSnapshot(fresh);
     setSnapshot(fresh);
+    void fetch('/api/v1/workspace', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ snapshot: fresh }),
+    }).catch(() => {});
   }, []);
 
   const value: WorkspaceContextValue = {

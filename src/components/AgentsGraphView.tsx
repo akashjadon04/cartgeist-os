@@ -190,7 +190,7 @@ export function AgentsGraphView({ agents }: { agents: SpecialistAgent[] }) {
         edges={edges}
         nodeTypes={nodeTypes}
         fitView
-        fitViewOptions={{ padding: 0.16, maxZoom: 1 }}
+        fitViewOptions={{ padding: 0.28, maxZoom: 0.9 }}
         proOptions={{ hideAttribution: true }}
       >
         <Background gap={20} size={1} />

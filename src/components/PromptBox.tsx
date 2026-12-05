@@ -48,6 +48,28 @@ export function PromptBox({
   const [savedMenuOpen, setSavedMenuOpen] = useState(false);
   const [typedText, setTypedText] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onMouseDown = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setModelMenuOpen(false);
+        setSavedMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setModelMenuOpen(false);
+        setSavedMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
 
   // Subtle OG TypingText effect for unfocused empty prompt box
   useEffect(() => {
@@ -107,7 +129,7 @@ export function PromptBox({
     SUPPORTED_MODELS.find((m) => m.id === model) ?? SUPPORTED_MODELS[0];
 
   return (
-    <div className="relative w-full">
+    <div ref={containerRef} className="relative w-full">
       <form
         onSubmit={handleSend}
         className="w-full rounded-2xl border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg px-4 py-3.5 shadow-sm focus-within:border-[#0056D2] transition-colors"
@@ -178,7 +200,10 @@ export function PromptBox({
 
             <button
               type="button"
-              onClick={() => setSavedMenuOpen((v) => !v)}
+              onClick={() => {
+                setSavedMenuOpen((v) => !v);
+                setModelMenuOpen(false);
+              }}
               aria-label="Saved Prompt Presets"
               title="Saved Prompt Presets"
               className="flex h-8 w-8 items-center justify-center rounded-full text-text-muted-lm dark:text-text-muted hover:bg-black/5 dark:hover:bg-white/10 hover:text-text-lm dark:hover:text-text cursor-pointer"
@@ -237,7 +262,10 @@ export function PromptBox({
             {/* OG #191828 Pill Model Selector */}
             <button
               type="button"
-              onClick={() => setModelMenuOpen((v) => !v)}
+              onClick={() => {
+                setModelMenuOpen((v) => !v);
+                setSavedMenuOpen(false);
+              }}
               className="h-8 rounded-full bg-[#191828] hover:bg-[#2a2640] px-4 text-xs font-medium text-white flex items-center gap-2 cursor-pointer transition-colors"
             >
               <ChevronUp className={`h-3 w-3 transition-transform ${modelMenuOpen ? 'rotate-180' : ''}`} />

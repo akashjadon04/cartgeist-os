@@ -193,18 +193,18 @@ export default function GuardrailsPage() {
           </div>
           <ProjectWorkflowTree
             theme="auto"
-            clientName={pendingHitl[0]?.agentName || 'Akash Commerce Ops'}
+            clientName="Akash Ops"
             onboardedDate={pendingHitl[0] ? `$${pendingHitl[0].amountUsd.toFixed(0)} Cap Gate` : 'ARMED'}
-            taskTitle={pendingHitl[0]?.actionSummary.slice(0, 32) || 'Refund Policy Review'}
+            taskTitle={pendingHitl[0]?.agentName || 'Refund Policy Gate'}
             notesTitle="HMAC Audit Proof"
             notesUpdated={chainStatus.valid ? `${snapshot.auditLedger.length}/${snapshot.auditLedger.length} Valid` : 'Check'}
             notesPreview={
               pendingHitl[0]?.reason ||
               'Transactions >= $100 pause cleanly for human operator signature before dispatch.'
             }
-            subtasksHeading="Planned Remediation Steps"
+            subtasksHeading="Remediation Steps"
             subtaskTitle={
-              pendingHitl[0] ? `Approve $${pendingHitl[0].amountUsd.toFixed(0)} Payout` : 'Verify Scoped RBAC Policy'
+              pendingHitl[0] ? `Approve $${pendingHitl[0].amountUsd.toFixed(0)}` : 'Verify RBAC Policy'
             }
             rolesPillLabel="Assigned Reviewers"
             pmRoleTitle="Akash Jadon (Owner)"
