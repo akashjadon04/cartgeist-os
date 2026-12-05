@@ -71,7 +71,7 @@ dependencies = [
     "pyperclip==1.9.0",
     "python-dateutil==2.9.0.post0",
     "python-dotenv==1.1.1",
-    "python-multipart==0.0.20",
+    "python-multipart==0.0.34",
     "pytrends==4.9.2",
     "pytz==2025.2",
     "pywin32==311; platform_system == 'Windows'",
