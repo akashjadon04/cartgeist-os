@@ -1,107 +1,106 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import Link from 'next/link';
 import {
-  FileJson,
-  GitBranch,
-  KeyRound,
+  LayoutGrid,
+  List,
   Play,
   Plus,
+  Search,
   Trash2,
   Upload,
   X,
+  Zap,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import WorkflowBlueprint, {
+  type WorkflowApp,
+  type WorkflowGraph,
+} from '@/components/ui/interactive-workflow-blueprint';
 import { useWorkspace } from '@/components/WorkspaceProvider';
 import { parseN8nWorkflowJson, SAMPLE_N8N_IMPORT_JSON } from '@/lib/n8n';
 import type { WorkflowItem } from '@/lib/types';
 import { formatRelativeTime } from '@/lib/workspace-store';
 
-function WorkflowNodeGraphSvg({ workflow }: { workflow: WorkflowItem }) {
-  const nodes = workflow.nodes;
-  const nodeWidth = 176;
-  const nodeHeight = 58;
-  const spacingX = 220;
-  const startX = 28;
-  const centerY = 70;
-  const svgWidth = Math.max(760, startX * 2 + nodes.length * spacingX - 40);
+const WORKFLOW_STACK_APPS: WorkflowApp[] = [
+  {
+    id: 'n8n',
+    name: 'n8n',
+    logo: 'https://cdn.simpleicons.org/n8n/EA4B71',
+    actions: [
+      { label: 'Webhook Trigger', detail: 'Ingest Shopify or Stripe payloads.', kind: 'trigger', tool: 'n8n' },
+      { label: 'node:vm Transform', detail: 'Execute JS transforms in V8 sandbox.', kind: 'integration', tool: 'n8n' },
+    ],
+  },
+  {
+    id: 'shopify',
+    name: 'Shopify',
+    logo: 'https://cdn.simpleicons.org/shopify/7AB55C',
+    actions: [
+      { label: 'Query SKUs & Stock', detail: 'Read live inventory and unit margins.', kind: 'integration', tool: 'Shopify' },
+      { label: 'Refund HITL Check', detail: 'Gate claims >= $100 for operator sign-off.', kind: 'review', tool: 'Shopify' },
+    ],
+  },
+  {
+    id: 'hubspot',
+    name: 'HubSpot',
+    logo: 'https://cdn.simpleicons.org/hubspot/FF7A59',
+    actions: [
+      { label: 'Upsert B2B Deal', detail: 'Sync wholesale pipeline & contact owner.', kind: 'delivery', tool: 'HubSpot' },
+    ],
+  },
+  {
+    id: 'slack',
+    name: 'Slack',
+    logo: 'https://cdn.simpleicons.org/slack/E01E5A',
+    actions: [
+      { label: 'Post #ops-vip Alert', detail: 'Deliver signed notification with SHA-256 hash.', kind: 'delivery', tool: 'Slack' },
+    ],
+  },
+];
 
-  return (
-    <div className="overflow-x-auto rounded-xl border border-[#E6E2D8] bg-[#F8F7F4] p-3">
-      <svg
-        viewBox={`0 0 ${svgWidth} 190`}
-        className="w-full min-w-[660px] h-44"
-        role="img"
-        aria-label={`${workflow.name} n8n node graph`}
-      >
-        <defs>
-          <pattern id="wfGrid" width="20" height="20" patternUnits="userSpaceOnUse">
-            <circle cx="1.5" cy="1.5" r="1" fill="#D1CBC0" />
-          </pattern>
-        </defs>
-        <rect width={svgWidth} height="190" rx="10" fill="url(#wfGrid)" />
+function workflowToBlueprintGraph(workflow: WorkflowItem, lastRunOk?: boolean): WorkflowGraph {
+  const nodes = workflow.nodes.map((node, index) => {
+    const kind =
+      index === 0
+        ? ('trigger' as const)
+        : node.type.includes('if')
+          ? ('review' as const)
+          : index === workflow.nodes.length - 1
+            ? ('delivery' as const)
+            : ('integration' as const);
 
-        {/* Edges */}
-        {nodes.slice(0, -1).map((node, i) => {
-          const x1 = startX + i * spacingX + nodeWidth;
-          const x2 = startX + (i + 1) * spacingX;
-          const y = centerY + nodeHeight / 2;
-          return (
-            <g key={`${node.id}-edge`}>
-              <line
-                x1={x1}
-                y1={y}
-                x2={x2}
-                y2={y}
-                stroke="#059669"
-                strokeWidth="2"
-                strokeDasharray="4 4"
-              />
-              <polygon points={`${x2 - 6},${y - 4} ${x2},${y} ${x2 - 6},${y + 4}`} fill="#059669" />
-            </g>
-          );
-        })}
+    return {
+      id: node.id,
+      type: 'blueprint' as const,
+      position: { x: 24 + index * 245, y: index % 2 === 0 ? 45 : 135 },
+      data: {
+        label: node.name,
+        detail: `${node.type.replace('n8n-nodes-base.', '')} · Verified SHA-256 node`,
+        kind,
+        tool: workflow.category,
+        logo:
+          node.name.toLowerCase().includes('shopify')
+            ? 'https://cdn.simpleicons.org/shopify/7AB55C'
+            : node.name.toLowerCase().includes('hubspot')
+              ? 'https://cdn.simpleicons.org/hubspot/FF7A59'
+              : node.name.toLowerCase().includes('slack')
+                ? 'https://cdn.simpleicons.org/slack/E01E5A'
+                : 'https://cdn.simpleicons.org/n8n/EA4B71',
+        statusLabel: workflow.active ? (lastRunOk ? 'VERIFIED OK' : 'ACTIVE') : 'PAUSED',
+        statusTone: (workflow.active ? 'live' : 'idle') as 'live' | 'idle',
+      },
+    };
+  });
 
-        {/* Nodes */}
-        {nodes.map((node, i) => {
-          const x = startX + i * spacingX;
-          const isFirst = i === 0;
-          return (
-            <g key={node.id} transform={`translate(${x}, ${centerY})`}>
-              <rect
-                width={nodeWidth}
-                height={nodeHeight}
-                rx="10"
-                fill="#FFFFFF"
-                stroke={isFirst ? '#059669' : '#141413'}
-                strokeWidth={isFirst ? '2' : '1.4'}
-              />
-              <text
-                x="12"
-                y="23"
-                fontSize="11.5"
-                fontWeight="700"
-                fill="#141413"
-                fontFamily="ui-sans-serif, system-ui, sans-serif"
-              >
-                {node.name.length > 22 ? `${node.name.slice(0, 20)}…` : node.name}
-              </text>
-              <text
-                x="12"
-                y="42"
-                fontSize="9.5"
-                fill="#5C5A54"
-                fontFamily="ui-monospace, SFMono-Regular, monospace"
-              >
-                {node.type.replace('n8n-nodes-base.', '')}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-    </div>
-  );
+  const edges = workflow.nodes.slice(0, -1).map((node, idx) => ({
+    id: `e-${node.id}-${workflow.nodes[idx + 1].id}`,
+    source: node.id,
+    target: workflow.nodes[idx + 1].id,
+    type: 'blueprint' as const,
+  }));
+
+  return { nodes, edges };
 }
 
 export default function WorkflowsPage() {
@@ -115,6 +114,9 @@ export default function WorkflowsPage() {
   } = useWorkspace();
 
   const [selectedId, setSelectedId] = useState<string>(snapshot.workflows[0]?.id ?? '');
+  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  const [query, setQuery] = useState('');
+  const [catFilter, setCatFilter] = useState('all');
   const [runningId, setRunningId] = useState<string | null>(null);
   const [testAmountUsd, setTestAmountUsd] = useState<string>('85');
 
@@ -127,6 +129,24 @@ export default function WorkflowsPage() {
   const [newDesc, setNewDesc] = useState('');
   const [newTrigger, setNewTrigger] = useState<WorkflowItem['triggerType']>('webhook');
   const [newSteps, setNewSteps] = useState('Shopify Webhook, Guardrail Filter, Slack Alert');
+
+  const categories = useMemo(
+    () => ['all', ...Array.from(new Set(snapshot.workflows.map((w) => w.category)))],
+    [snapshot.workflows]
+  );
+
+  const visibleWorkflows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return snapshot.workflows.filter((wf) => {
+      const catOk = catFilter === 'all' || wf.category === catFilter;
+      const qOk =
+        !q ||
+        wf.name.toLowerCase().includes(q) ||
+        wf.description.toLowerCase().includes(q) ||
+        wf.category.toLowerCase().includes(q);
+      return catOk && qOk;
+    });
+  }, [catFilter, query, snapshot.workflows]);
 
   const selectedWorkflow = useMemo(
     () => snapshot.workflows.find((w) => w.id === selectedId) ?? snapshot.workflows[0] ?? null,
@@ -158,21 +178,19 @@ export default function WorkflowsPage() {
         id: `n-${idx + 1}`,
         name: stepName,
         type: idx === 0 ? `n8n-nodes-base.${newTrigger}` : 'n8n-nodes-base.function',
-        position: [40 + idx * 220, 110] as [number, number],
+        position: [120 + idx * 240, 200] as [number, number],
       })
     );
-    const edges = nodes.slice(0, -1).map((n, idx) => ({ from: n.name, to: nodes[idx + 1].name }));
-    const slug = newName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'custom';
     const created = addWorkflow({
       name: newName.trim(),
-      description: newDesc.trim() || `Custom ${nodes.length}-step n8n automation.`,
+      description: newDesc.trim() || 'Custom n8n + MCP workflow automation.',
       active: true,
       mcpExposed: true,
       triggerType: newTrigger,
-      webhookPath: `/webhook/${slug}`,
-      category: 'Custom Flow',
+      webhookPath: `/webhook/${newName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+      category: 'Custom',
       nodes,
-      edges,
+      edges: nodes.slice(0, -1).map((n, i) => ({ from: n.id, to: nodes[i + 1].id })),
     });
     setNewName('');
     setNewDesc('');
@@ -180,154 +198,246 @@ export default function WorkflowsPage() {
     setSelectedId(created.id);
   };
 
-  const handleExecuteTest = async (wf: WorkflowItem) => {
-    setRunningId(wf.id);
+  const handleExecuteTest = async () => {
+    if (!selectedWorkflow) return;
+    setRunningId(selectedWorkflow.id);
     try {
-      const numericAmount = Number(testAmountUsd) || 0;
-      await executeWorkflowTest(wf.id, {
-        orderId: '#CG-4902',
-        refundUsd: numericAmount,
-        source: 'CartGeist Workflows Runner',
+      const parsedAmount = Number(testAmountUsd) || 0;
+      await executeWorkflowTest(selectedWorkflow.id, {
+        orderId: '#CG-4830',
+        refundUsd: parsedAmount,
+        source: 'workflows_console',
       });
     } finally {
       setRunningId(null);
     }
   };
 
+  const lastExecution = useMemo(
+    () => snapshot.executions.find((e) => e.workflowId === selectedWorkflow?.id),
+    [selectedWorkflow?.id, snapshot.executions]
+  );
+
   return (
-    <AppShell
-      title="n8n Workflows & Webhooks"
-      subtitle="Import n8n JSON graphs, expose flows as MCP tools, and test webhook executions with HMAC receipts."
-      actions={
-        <div className="flex items-center gap-2 flex-wrap">
-          <Link
-            href="/secrets"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E6E2D8] bg-white text-xs font-semibold text-[#141413] hover:border-[#059669]"
-          >
-            <KeyRound className="w-3.5 h-3.5 text-[#059669]" />
-            <span>Link n8n Account</span>
-          </Link>
-          <button
-            type="button"
-            onClick={() => {
-              setImportError(null);
-              setImportOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E6E2D8] bg-white text-xs font-semibold text-[#141413] hover:border-[#059669]"
-          >
-            <Upload className="w-3.5 h-3.5" />
-            <span>Import Workflow</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setCreateOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141413] text-white text-xs font-semibold hover:bg-[#292926]"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Create Workflow</span>
-          </button>
-        </div>
-      }
-    >
+    <AppShell hideHeaderTitle>
       <div className="space-y-6">
-        {/* Workflow Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-          {snapshot.workflows.map((wf) => {
-            const selected = selectedWorkflow?.id === wf.id;
-            return (
-              <div
-                key={wf.id}
-                onClick={() => setSelectedId(wf.id)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') setSelectedId(wf.id);
-                }}
-                className={`cursor-pointer rounded-2xl border p-4 bg-white transition-all flex flex-col justify-between gap-3 ${
-                  selected ? 'border-[#059669] shadow-sm' : 'border-[#E6E2D8] hover:border-[#141413]'
+        {/* Exact PulseOps Workflows Header */}
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="text-[10.5px] font-mono uppercase tracking-widest text-sky-400">
+              AUTOMATION
+            </div>
+            <h1 className="text-3xl font-bold tracking-tight text-[var(--cg-ink)] mt-0.5">
+              Workflows
+            </h1>
+            <p className="text-sm text-[var(--cg-secondary)] mt-1 max-w-2xl">
+              Browse templates, edit interactive ReactFlow node graphs, verify server node:vm executions, and review signed HMAC receipts.
+            </p>
+          </div>
+
+          <div className="flex flex-col items-end gap-2.5">
+            <div className="inline-flex rounded-lg border border-[var(--cg-border)] bg-[var(--cg-surface)] p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
+                  viewMode === 'table'
+                    ? 'bg-[var(--cg-elevated)] text-[var(--cg-ink)]'
+                    : 'text-[var(--cg-secondary)]'
                 }`}
               >
-                <div className="space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="px-2 py-0.5 rounded-md bg-[#F8F7F4] border border-[#E6E2D8] text-[10px] font-mono text-[#5C5A54]">
-                      {wf.triggerType.toUpperCase()}
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold ${
-                        wf.active
-                          ? 'bg-[#ECFDF5] text-[#059669]'
-                          : 'bg-[#F2EFE8] text-[#847F75]'
-                      }`}
-                    >
+                <List className="w-3.5 h-3.5" />
+                <span>Table</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
+                  viewMode === 'grid'
+                    ? 'bg-[var(--cg-elevated)] text-[var(--cg-ink)]'
+                    : 'text-[var(--cg-secondary)]'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>Grid</span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCreateOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-surface)] text-xs font-semibold text-[var(--cg-ink)] cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Create Workflow</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setImportOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--cg-btn-bg)] text-[var(--cg-btn-fg)] text-xs font-semibold shadow-sm cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Import workflow</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Search & Category Filter Bar */}
+        <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-3 flex flex-wrap items-center gap-3">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="w-4 h-4 text-[var(--cg-muted)] absolute left-3 top-2.5" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search by name, description, integrations..."
+              className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] pl-9 pr-3 py-2 text-xs text-[var(--cg-ink)] focus:outline-none focus:border-[var(--cg-border-strong)]"
+            />
+          </div>
+          <select
+            value={catFilter}
+            onChange={(e) => setCatFilter(e.target.value)}
+            className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] px-3 py-2 text-xs text-[var(--cg-ink)] cursor-pointer"
+          >
+            {categories.map((c) => (
+              <option key={c} value={c}>
+                {c === 'all' ? 'All categories' : c}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Workflows Grid or Table */}
+        {viewMode === 'grid' ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {visibleWorkflows.map((wf) => {
+              const selected = wf.id === selectedWorkflow?.id;
+              return (
+                <button
+                  key={wf.id}
+                  type="button"
+                  onClick={() => setSelectedId(wf.id)}
+                  className={`text-left rounded-xl border p-4 transition-all flex flex-col justify-between gap-4 cursor-pointer ${
+                    selected
+                      ? 'border-emerald-500/60 bg-[var(--cg-elevated)]/70'
+                      : 'border-[var(--cg-border)] bg-[var(--cg-surface)] hover:border-[var(--cg-border-strong)]'
+                  }`}
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-mono uppercase bg-[var(--cg-elevated)] border border-[var(--cg-border)] text-sky-300">
+                        {wf.category}
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono bg-[var(--cg-bg)] border border-[var(--cg-border)] text-amber-400">
+                        <Zap className="w-2.5 h-2.5" />
+                        POST {wf.webhookPath}
+                      </span>
+                    </div>
+                    <h2 className="text-base font-bold text-[var(--cg-ink)] line-clamp-1">
+                      {wf.name}
+                    </h2>
+                    <p className="text-xs text-[var(--cg-secondary)] line-clamp-3 leading-relaxed">
+                      {wf.description}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-2 border-t border-[var(--cg-border)] text-[11px] font-mono text-[var(--cg-muted)]">
+                    <span>{wf.nodes.length} nodes · {wf.runCount} runs</span>
+                    <span className={wf.active ? 'text-emerald-400' : 'text-[var(--cg-muted)]'}>
                       {wf.active ? 'ACTIVE' : 'PAUSED'}
                     </span>
                   </div>
-                  <h2 className="text-sm font-bold text-[#141413] leading-snug">{wf.name}</h2>
-                  <p className="text-xs text-[#5C5A54] line-clamp-2">{wf.description}</p>
-                </div>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b border-[var(--cg-border)] text-left font-mono text-[11px] text-[var(--cg-muted)]">
+                  <th className="py-2.5 px-4">Workflow</th>
+                  <th className="py-2.5 px-4">Category</th>
+                  <th className="py-2.5 px-4">Webhook</th>
+                  <th className="py-2.5 px-4">Runs</th>
+                  <th className="py-2.5 px-4">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleWorkflows.map((wf) => (
+                  <tr
+                    key={wf.id}
+                    onClick={() => setSelectedId(wf.id)}
+                    className="border-b border-[var(--cg-border)]/60 hover:bg-[var(--cg-elevated)]/40 cursor-pointer"
+                  >
+                    <td className="py-2.5 px-4 font-semibold text-[var(--cg-ink)]">{wf.name}</td>
+                    <td className="py-2.5 px-4 text-[var(--cg-secondary)]">{wf.category}</td>
+                    <td className="py-2.5 px-4 font-mono text-amber-400">{wf.webhookPath}</td>
+                    <td className="py-2.5 px-4 font-mono">{wf.runCount}</td>
+                    <td className="py-2.5 px-4 font-mono text-emerald-400">
+                      {wf.active ? 'ACTIVE' : 'PAUSED'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
-                <div className="pt-2 border-t border-[#E6E2D8] flex items-center justify-between text-[11px] font-mono text-[#847F75]">
-                  <span>{wf.nodes.length} nodes · {wf.runCount} runs</span>
-                  <span>{formatRelativeTime(wf.lastRunAt)}</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Selected Workflow Interactive Node Graph & Controls */}
+        {/* Selected Workflow Inspector: Interactive ReactFlow Blueprint + Real Execution Proof */}
         {selectedWorkflow && (
-          <section className="rounded-2xl border border-[#E6E2D8] bg-white p-5 space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+          <section className="rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <GitBranch className="w-4 h-4 text-[#059669]" />
-                  <h3 className="text-base font-bold text-[#141413]">{selectedWorkflow.name}</h3>
-                  <code className="px-2 py-0.5 rounded bg-[#F2EFE8] text-[11px] font-mono text-[#141413]">
+                  <h3 className="text-base font-bold text-[var(--cg-ink)]">{selectedWorkflow.name}</h3>
+                  <span className="px-2 py-0.5 rounded bg-[var(--cg-bg)] border border-[var(--cg-border)] text-[11px] font-mono text-sky-400">
                     {selectedWorkflow.webhookPath}
-                  </code>
+                  </span>
                 </div>
-                <p className="text-xs text-[#5C5A54] mt-1">{selectedWorkflow.description}</p>
+                <p className="text-xs text-[var(--cg-secondary)] mt-0.5">{selectedWorkflow.description}</p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => toggleWorkflowActive(selectedWorkflow.id)}
-                  className={`px-3 py-1.5 rounded-lg border text-xs font-semibold ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold border cursor-pointer ${
                     selectedWorkflow.active
-                      ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#059669]'
-                      : 'border-[#E6E2D8] bg-[#F8F7F4] text-[#5C5A54]'
+                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+                      : 'bg-[var(--cg-bg)] border-[var(--cg-border)] text-[var(--cg-secondary)]'
                   }`}
                 >
-                  {selectedWorkflow.active ? 'Active: ON' : 'Active: OFF'}
+                  Active: {selectedWorkflow.active ? 'ON' : 'OFF'}
                 </button>
                 <button
                   type="button"
                   onClick={() => toggleWorkflowMcp(selectedWorkflow.id)}
-                  className={`px-3 py-1.5 rounded-lg border text-xs font-semibold ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold border cursor-pointer ${
                     selectedWorkflow.mcpExposed
-                      ? 'border-[#141413] bg-[#141413] text-white'
-                      : 'border-[#E6E2D8] bg-white text-[#5C5A54]'
+                      ? 'bg-[var(--cg-btn-bg)] border-transparent text-[var(--cg-btn-fg)]'
+                      : 'bg-[var(--cg-bg)] border-[var(--cg-border)] text-[var(--cg-secondary)]'
                   }`}
                 >
-                  {selectedWorkflow.mcpExposed ? 'MCP Exposed' : 'MCP Hidden'}
+                  {selectedWorkflow.mcpExposed ? 'MCP Exposed' : 'Internal Only'}
                 </button>
-                <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-2 py-1">
-                  <span className="text-[11px] font-mono text-[#5C5A54]">$</span>
+                <div className="flex items-center gap-1 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] px-2 py-1">
+                  <span className="text-[11px] font-mono text-[var(--cg-muted)]">$</span>
                   <input
                     type="number"
                     aria-label="Test Payload USD"
                     value={testAmountUsd}
                     onChange={(e) => setTestAmountUsd(e.target.value)}
-                    className="w-16 bg-transparent text-xs font-mono text-[#141413] focus:outline-none"
+                    className="w-14 bg-transparent text-xs font-mono text-[var(--cg-ink)] focus:outline-none"
                   />
                 </div>
                 <button
                   type="button"
                   disabled={runningId === selectedWorkflow.id}
-                  onClick={() => void handleExecuteTest(selectedWorkflow)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#059669] text-white text-xs font-semibold hover:bg-[#047857] disabled:opacity-50"
+                  onClick={handleExecuteTest}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-500 text-zinc-950 text-xs font-bold hover:bg-emerald-400 disabled:opacity-60 cursor-pointer"
                 >
                   <Play className="w-3.5 h-3.5" />
                   <span>
@@ -336,67 +446,77 @@ export default function WorkflowsPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    const remaining = snapshot.workflows.filter((w) => w.id !== selectedWorkflow.id);
-                    deleteWorkflow(selectedWorkflow.id);
-                    if (remaining[0]) setSelectedId(remaining[0].id);
-                  }}
-                  className="p-2 rounded-lg border border-[#E6E2D8] text-[#C2410C] hover:bg-[#FEF2F2]"
-                  title="Delete Workflow"
+                  aria-label="Delete Workflow"
+                  onClick={() => deleteWorkflow(selectedWorkflow.id)}
+                  className="p-2 rounded-lg border border-[var(--cg-border)] text-[var(--cg-muted)] hover:text-rose-400 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
 
-            <WorkflowNodeGraphSvg workflow={selectedWorkflow} />
+            {/* Interactive React Flow Node Blueprint Canvas (@xyflow/react) */}
+            <WorkflowBlueprint
+              key={`${selectedWorkflow.id}-${selectedWorkflow.active}-${lastExecution?.id ?? 'init'}`}
+              title={`${selectedWorkflow.name} — Interactive Node Blueprint`}
+              subtitle="Drag nodes, wire new integrations, or inspect live SHA-256 node:vm proofs"
+              statusText={
+                lastExecution
+                  ? `Last Run ${lastExecution.status.toUpperCase()} · ${lastExecution.durationMs}ms · HMAC ${lastExecution.hmacDigest.slice(0, 14)}...`
+                  : 'Ready · server node:vm + HMAC proofs enabled'
+              }
+              initialGraph={workflowToBlueprintGraph(
+                selectedWorkflow,
+                lastExecution?.status === 'success'
+              )}
+              apps={WORKFLOW_STACK_APPS}
+            />
           </section>
         )}
 
-        {/* Live Execution History Table */}
-        <section className="rounded-2xl border border-[#E6E2D8] bg-white p-5 space-y-3">
+        {/* Execution History with Signed HMAC Digests */}
+        <section className="rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-[#141413]">
+            <h3 className="text-sm font-bold text-[var(--cg-ink)]">
               Execution History ({snapshot.executions.length})
             </h3>
-            <span className="text-[11px] font-mono text-[#847F75]">SIGNED HMAC RECEIPTS</span>
+            <span className="text-[11px] font-mono text-emerald-400">
+              SIGNED HMAC RECEIPTS · VERIFIED NODE TRACES
+            </span>
           </div>
-
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-[#E6E2D8] text-[11px] font-mono uppercase text-[#847F75]">
-                  <th className="py-2.5 pr-4">Workflow</th>
-                  <th className="py-2.5 pr-4">Trigger</th>
-                  <th className="py-2.5 pr-4">Status</th>
-                  <th className="py-2.5 pr-4">Duration</th>
-                  <th className="py-2.5 pr-4">HMAC Digest</th>
-                  <th className="py-2.5 text-right">Executed</th>
+                <tr className="border-b border-[var(--cg-border)] text-left font-mono text-[11px] text-[var(--cg-muted)]">
+                  <th className="py-2 pr-4">Workflow</th>
+                  <th className="py-2 pr-4">Trigger</th>
+                  <th className="py-2 pr-4">Status</th>
+                  <th className="py-2 pr-4">Duration</th>
+                  <th className="py-2 pr-4">HMAC Digest</th>
+                  <th className="py-2">Executed</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E6E2D8]">
+              <tbody>
                 {snapshot.executions.map((ex) => (
-                  <tr key={ex.id}>
-                    <td className="py-3 pr-4 font-semibold text-[#141413]">{ex.workflowName}</td>
-                    <td className="py-3 pr-4 font-mono text-[#5C5A54]">{ex.triggerSource}</td>
-                    <td className="py-3 pr-4">
+                  <tr key={ex.id} className="border-b border-[var(--cg-border)]/50">
+                    <td className="py-2.5 pr-4 font-semibold text-[var(--cg-ink)]">{ex.workflowName}</td>
+                    <td className="py-2.5 pr-4 font-mono text-[var(--cg-secondary)]">{ex.triggerSource}</td>
+                    <td className="py-2.5 pr-4">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase ${
+                        className={`px-2 py-0.5 rounded font-mono text-[10px] uppercase ${
                           ex.status === 'success'
-                            ? 'bg-[#ECFDF5] text-[#059669]'
-                            : ex.status === 'blocked'
-                              ? 'bg-[#FEF3C7] text-[#B45309]'
-                              : 'bg-[#FEF2F2] text-[#C2410C]'
+                            ? 'bg-emerald-500/15 text-emerald-400'
+                            : 'bg-amber-500/15 text-amber-400'
                         }`}
                       >
                         {ex.status}
                       </span>
                     </td>
-                    <td className="py-3 pr-4 font-mono text-[#5C5A54]">{ex.durationMs}ms</td>
-                    <td className="py-3 pr-4 font-mono text-[#847F75]">
+                    <td className="py-2.5 pr-4 font-mono">{ex.durationMs}ms</td>
+                    <td className="py-2.5 pr-4 font-mono text-[var(--cg-muted)]">
                       {ex.hmacDigest.slice(0, 16)}…
                     </td>
-                    <td className="py-3 text-right font-mono text-[#847F75]">
+                    <td className="py-2.5 font-mono text-[var(--cg-muted)]">
                       {formatRelativeTime(ex.executedAt)}
                     </td>
                   </tr>
@@ -407,62 +527,38 @@ export default function WorkflowsPage() {
         </section>
       </div>
 
-      {/* Import n8n Workflow Modal */}
+      {/* Import n8n JSON Modal */}
       {importOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-[#141413]/45 backdrop-blur-[2px]"
-            onClick={() => setImportOpen(false)}
-          />
-          <div className="relative z-10 w-full max-w-2xl rounded-2xl bg-white border border-[#E6E2D8] p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75">
+          <div className="w-full max-w-lg rounded-2xl bg-[var(--cg-surface)] border border-[var(--cg-border)] p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <FileJson className="w-4 h-4 text-[#059669]" />
-                <h3 className="text-base font-bold text-[#141413]">Import n8n Workflow JSON</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setImportOpen(false)}
-                className="p-1 rounded-md text-[#5C5A54]"
-              >
+              <h3 className="text-base font-bold text-[var(--cg-ink)]">Import n8n Workflow JSON</h3>
+              <button type="button" onClick={() => setImportOpen(false)} className="text-[var(--cg-secondary)]">
                 <X className="w-4 h-4" />
               </button>
             </div>
             <form onSubmit={handleImport} className="space-y-3">
               <textarea
-                rows={12}
+                rows={9}
                 value={importJson}
                 onChange={(e) => setImportJson(e.target.value)}
-                className="w-full rounded-xl border border-[#E6E2D8] bg-[#F8F7F4] p-3 font-mono text-xs text-[#141413] focus:bg-white focus:outline-none focus:border-[#059669]"
+                className="w-full rounded-xl border border-[var(--cg-border)] bg-[var(--cg-bg)] p-3 font-mono text-xs text-[var(--cg-ink)]"
               />
-              {importError && (
-                <div className="p-2.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#C2410C]">
-                  {importError}
-                </div>
-              )}
-              <div className="flex items-center justify-between gap-2">
+              {importError && <p className="text-xs text-rose-400 font-semibold">{importError}</p>}
+              <div className="flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setImportJson(SAMPLE_N8N_IMPORT_JSON)}
-                  className="text-xs font-semibold text-[#059669] hover:underline"
+                  onClick={() => setImportOpen(false)}
+                  className="px-3.5 py-2 rounded-lg border border-[var(--cg-border)] text-xs font-semibold text-[var(--cg-secondary)]"
                 >
-                  Load VIP Cart Recovery Preset
+                  Cancel
                 </button>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setImportOpen(false)}
-                    className="px-3.5 py-2 rounded-lg border border-[#E6E2D8] text-xs font-semibold"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-lg bg-[#059669] text-white text-xs font-semibold hover:bg-[#047857]"
-                  >
-                    Parse &amp; Save Workflow
-                  </button>
-                </div>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-emerald-500 text-zinc-950 text-xs font-bold"
+                >
+                  Parse &amp; Import Graph
+                </button>
               </div>
             </form>
           </div>
@@ -471,78 +567,73 @@ export default function WorkflowsPage() {
 
       {/* Create Workflow Modal */}
       {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-[#141413]/45 backdrop-blur-[2px]"
-            onClick={() => setCreateOpen(false)}
-          />
-          <div className="relative z-10 w-full max-w-lg rounded-2xl bg-white border border-[#E6E2D8] p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75">
+          <div className="w-full max-w-md rounded-2xl bg-[var(--cg-surface)] border border-[var(--cg-border)] p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#141413]">Create Custom n8n Workflow</h3>
-              <button
-                type="button"
-                onClick={() => setCreateOpen(false)}
-                className="p-1 rounded-md text-[#5C5A54]"
-              >
+              <h3 className="text-base font-bold text-[var(--cg-ink)]">Create n8n Workflow</h3>
+              <button type="button" onClick={() => setCreateOpen(false)} className="text-[var(--cg-secondary)]">
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <form onSubmit={handleCreate} className="space-y-3.5">
+            <form onSubmit={handleCreate} className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold mb-1">Workflow Name</label>
+                <label className="block text-xs font-semibold text-[var(--cg-ink)] mb-1">
+                  Workflow Name
+                </label>
                 <input
-                  type="text"
                   required
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
-                  placeholder="Low Inventory PO Generator"
-                  className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 text-sm focus:bg-white focus:outline-none focus:border-[#059669]"
+                  placeholder="Stripe Chargeback -> HITL Alert"
+                  className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] px-3 py-2 text-xs text-[var(--cg-ink)]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">Description</label>
+                <label className="block text-xs font-semibold text-[var(--cg-ink)] mb-1">
+                  Description
+                </label>
                 <input
-                  type="text"
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
-                  placeholder="Checks Shopify stock levels and drafts supplier purchase orders."
-                  className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 text-sm focus:bg-white focus:outline-none focus:border-[#059669]"
+                  placeholder="Validates disputes and notifies Slack"
+                  className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] px-3 py-2 text-xs text-[var(--cg-ink)]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">Trigger Mode</label>
+                <label className="block text-xs font-semibold text-[var(--cg-ink)] mb-1">
+                  Trigger Type
+                </label>
                 <select
                   value={newTrigger}
                   onChange={(e) => setNewTrigger(e.target.value as WorkflowItem['triggerType'])}
-                  className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] px-3 py-2 text-xs text-[var(--cg-ink)]"
                 >
                   <option value="webhook">Webhook</option>
-                  <option value="schedule">Schedule (Cron)</option>
-                  <option value="event">Event Bus</option>
+                  <option value="schedule">Schedule</option>
+                  <option value="event">Event</option>
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">
-                  Pipeline Nodes (comma-separated)
+                <label className="block text-xs font-semibold text-[var(--cg-ink)] mb-1">
+                  Comma-Separated Nodes
                 </label>
                 <input
-                  type="text"
                   value={newSteps}
                   onChange={(e) => setNewSteps(e.target.value)}
-                  className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 text-sm focus:bg-white focus:outline-none focus:border-[#059669]"
+                  className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] px-3 py-2 text-xs font-mono text-[var(--cg-ink)]"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setCreateOpen(false)}
-                  className="px-3.5 py-2 rounded-lg border border-[#E6E2D8] text-xs font-semibold"
+                  className="px-3.5 py-2 rounded-lg border border-[var(--cg-border)] text-xs font-semibold text-[var(--cg-secondary)]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-lg bg-[#141413] text-white text-xs font-semibold"
+                  className="px-4 py-2 rounded-lg bg-[var(--cg-btn-bg)] text-[var(--cg-btn-fg)] text-xs font-semibold"
                 >
                   Create Workflow
                 </button>

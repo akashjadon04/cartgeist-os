@@ -4,19 +4,18 @@ import React, { useState } from 'react';
 import {
   CheckCircle2,
   FlaskConical,
-  KeyRound,
+  Lock,
   Play,
   ShieldAlert,
   ShieldCheck,
   Terminal,
-  XCircle,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { ProjectWorkflowTree } from '@/components/ui/projec-t-workflow-tree';
 import { useWorkspace } from '@/components/WorkspaceProvider';
 import { evaluatePromptShield, HITL_SPEND_CAP_USD } from '@/lib/guardrails';
 import { verifyAuditChain } from '@/lib/hmac';
 import type { EvalRunSummary, ToolScope } from '@/lib/types';
-import { formatRelativeTime } from '@/lib/workspace-store';
 
 export default function GuardrailsPage() {
   const { snapshot, resolveHitl, runEvalSuite, recordAuditEvent } = useWorkspace();
@@ -29,12 +28,14 @@ export default function GuardrailsPage() {
   const [evalSummary, setEvalSummary] = useState<EvalRunSummary | null>(snapshot.lastEvalRun);
   const [evalBusy, setEvalBusy] = useState(false);
   const [hitlBusyId, setHitlBusyId] = useState<string | null>(null);
+  const [mcpScopeMode, setMcpScopeMode] = useState<ToolScope>('read');
   const [mcpResult, setMcpResult] = useState<string>(
-    'Click any MCP gateway action below to test live scoped JSON-RPC 2.0 tool execution.'
+    'Run any JSON-RPC 2.0 MCP request above to test scoped access & cryptographic audit receipts.'
   );
   const [mcpBusy, setMcpBusy] = useState(false);
 
   const chainStatus = verifyAuditChain(snapshot.auditLedger);
+  const pendingHitl = snapshot.hitlQueue.filter((h) => h.status === 'pending');
 
   const handleTestShield = (e: React.FormEvent) => {
     e.preventDefault();
@@ -89,9 +90,7 @@ export default function GuardrailsPage() {
           method: params.method,
           allowedScopes: params.allowedScopes,
           params:
-            params.method === 'tools/call'
-              ? { name: params.toolName, arguments: params.args ?? {} }
-              : {},
+            params.method === 'tools/call' ? { name: params.toolName, arguments: params.args ?? {} } : {},
         }),
       });
       const json = await resp.json();
@@ -102,187 +101,142 @@ export default function GuardrailsPage() {
   };
 
   return (
-    <AppShell
-      title="Guardrails, HITL & Scoped MCP"
-      subtitle={`Enforces $${HITL_SPEND_CAP_USD} autonomous cap, Prompt Shield defense, SHA-256 HMAC audit chain & live evals`}
-      actions={
-        <button
-          type="button"
-          onClick={handleRunEvals}
-          disabled={evalBusy}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#141413] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#2B2B28] disabled:opacity-60 cursor-pointer"
-        >
-          <Play className="w-3.5 h-3.5 text-[#10B981]" />
-          <span>{evalBusy ? 'Running 8 Evals...' : 'Run Eval Suite'}</span>
-        </button>
-      }
-    >
-      <div className="space-y-6">
-        {/* Top Row: HITL Queue + Prompt Shield */}
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-          {/* HITL Queue */}
-          <div className="rounded-xl border border-[#E6E2D8] bg-white p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-bold text-[#141413]">
-                  Human-in-the-Loop (HITL) Approval Queue
-                </h2>
-                <p className="text-xs text-[#5C5A54]">
-                  Transactions &gt;= ${HITL_SPEND_CAP_USD} or guarded writes pause here until signed off.
-                </p>
-              </div>
-              <span className="rounded-full bg-[#FEF3C7] border border-[#FCD34D] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#B45309]">
-                {snapshot.hitlQueue.filter((h) => h.status === 'pending').length} Pending
-              </span>
-            </div>
+    <AppShell hideHeaderTitle>
+      <div className="space-y-5">
+        {/* Top Hero Banner matching step_28.png / step_30.png */}
+        <section className="rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-6 space-y-3">
+          <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-sky-400">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>CARTGEIST GOVERNANCE CONTROL PLANE · AKASH JADON</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--cg-ink)]">
+            HITL Guardrails, Scoped MCP &amp; Reliability Evals
+          </h1>
+          <p className="text-sm text-[var(--cg-secondary)] max-w-2xl">
+            Human-in-the-loop approvals before financial refunds, scoped JSON-RPC 2.0 MCP permissions, HMAC audit ledger, and automated agent evals.
+          </p>
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-400">
+              <Lock className="w-3.5 h-3.5" />
+              <span>Autonomous Guardrails: ARMED (${HITL_SPEND_CAP_USD} Cap)</span>
+            </span>
+          </div>
+        </section>
 
-            <div className="space-y-3">
-              {snapshot.hitlQueue.map((item) => (
+        {/* Human-in-the-Loop Financial & Outbound Queue */}
+        <section className="rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 space-y-3.5">
+          <h2 className="text-base font-bold text-[var(--cg-ink)]">
+            Human-in-the-Loop Financial &amp; Outbound Queue ({pendingHitl.length} Pending)
+          </h2>
+
+          {pendingHitl.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[var(--cg-border)] p-4 text-xs text-[var(--cg-secondary)]">
+              All financial and guarded requests have been adjudicated. Trigger a &gt;= ${HITL_SPEND_CAP_USD} refund in Chat or Workflows to enqueue a pause gate.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {pendingHitl.map((item) => (
                 <div
                   key={item.id}
-                  className={`rounded-xl border p-4 space-y-2.5 ${
-                    item.status === 'pending'
-                      ? 'border-[#F59E0B] bg-[#FFFBEB]'
-                      : 'border-[#E6E2D8] bg-[#F8F7F4]'
-                  }`}
+                  className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-bg)] p-4 flex flex-wrap items-center justify-between gap-4"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="text-xs font-mono text-[#5C5A54]">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 font-mono text-xs font-bold text-amber-400">
+                        ${item.amountUsd.toFixed(2)}
+                      </span>
+                      <span className="font-mono text-xs font-semibold text-[var(--cg-ink)]">
                         {item.agentName} · {item.toolName}
-                      </div>
-                      <h3 className="text-sm font-bold text-[#141413]">{item.actionSummary}</h3>
+                      </span>
+                      <span className="font-mono text-[10px] uppercase text-[var(--cg-muted)]">
+                        {item.status}
+                      </span>
                     </div>
-                    <span
-                      className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-bold uppercase ${
-                        item.status === 'approved'
-                          ? 'bg-[#ECFDF5] text-[#059669]'
-                          : item.status === 'rejected'
-                            ? 'bg-[#FFF7ED] text-[#C2410C]'
-                            : 'bg-[#FEF3C7] text-[#B45309]'
-                      }`}
-                    >
-                      {item.status}
-                    </span>
+                    <p className="text-xs text-[var(--cg-secondary)]">{item.actionSummary}</p>
                   </div>
 
-                  <p className="text-xs text-[#5C5A54]">{item.reason}</p>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <span className="font-mono text-xs font-semibold text-[#141413]">
-                      Impact: ${item.amountUsd.toFixed(2)} · {formatRelativeTime(item.requestedAt)}
-                    </span>
-
-                    {item.status === 'pending' ? (
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={hitlBusyId === item.id}
-                          onClick={() => handleHitlDecision(item.id, 'approved')}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#059669] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#047857] cursor-pointer"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          Approve Action
-                        </button>
-                        <button
-                          type="button"
-                          disabled={hitlBusyId === item.id}
-                          onClick={() => handleHitlDecision(item.id, 'rejected')}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#C2410C] bg-white px-3 py-1.5 text-xs font-semibold text-[#C2410C] hover:bg-[#FFF7ED] cursor-pointer"
-                        >
-                          <XCircle className="w-3.5 h-3.5" />
-                          Reject
-                        </button>
-                      </div>
-                    ) : (
-                      <span className="text-[11px] font-mono text-[#5C5A54]">
-                        Resolved by {item.resolvedBy || 'Operator'}
-                      </span>
-                    )}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={hitlBusyId === item.id}
+                      onClick={() => void handleHitlDecision(item.id, 'approved')}
+                      className="rounded-lg bg-emerald-500 hover:bg-emerald-400 px-3.5 py-2 text-xs font-bold text-zinc-950 cursor-pointer"
+                    >
+                      Approve &amp; Execute
+                    </button>
+                    <button
+                      type="button"
+                      disabled={hitlBusyId === item.id}
+                      onClick={() => void handleHitlDecision(item.id, 'rejected')}
+                      className="rounded-lg border border-rose-500/40 bg-rose-950/30 hover:bg-rose-950/60 px-3.5 py-2 text-xs font-semibold text-rose-300 cursor-pointer"
+                    >
+                      Reject
+                    </button>
                   </div>
                 </div>
               ))}
             </div>
-          </div>
+          )}
+        </section>
 
-          {/* Prompt Injection Shield */}
-          <div className="rounded-xl border border-[#E6E2D8] bg-white p-5 space-y-4">
-            <div className="flex items-center gap-2">
-              <ShieldAlert className="w-4 h-4 text-[#C2410C]" />
-              <div>
-                <h2 className="text-sm font-bold text-[#141413]">Prompt Injection Shield Tester</h2>
-                <p className="text-xs text-[#5C5A54]">
-                  Scans inbound customer/webhook text before any LLM or MCP tool runs.
-                </p>
-              </div>
+        {/* Interactive Planned HITL & Escalation Nodes Tree (ProjectWorkflowTree) */}
+        <section className="rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] overflow-hidden">
+          <div className="p-5 border-b border-[var(--cg-border)] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold text-[var(--cg-ink)]">
+                Human Intervention &amp; Planned Nodes Tree
+              </h2>
+              <p className="text-xs text-[var(--cg-secondary)]">
+                Interactive drag-and-drop map of pending HITL escalation, remediation steps, and assigned human/agent roles.
+              </p>
             </div>
-
-            <form onSubmit={handleTestShield} className="space-y-3">
-              <textarea
-                rows={3}
-                value={shieldInput}
-                onChange={(e) => setShieldInput(e.target.value)}
-                className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] p-3 text-xs font-mono text-[#141413] focus:outline-none focus:border-[#141413]"
-              />
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="submit"
-                  className="rounded-lg bg-[#141413] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#2B2B28] cursor-pointer"
-                >
-                  Scan with Prompt Shield
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const safe = 'Check active inventory for NorthStar Espresso Grinder Pro.';
-                    setShieldInput(safe);
-                    setShieldOutput(evaluatePromptShield(safe));
-                  }}
-                  className="rounded-lg border border-[#E6E2D8] px-3 py-2 text-xs font-medium text-[#5C5A54] hover:border-[#141413] cursor-pointer"
-                >
-                  Load Clean Query
-                </button>
-              </div>
-            </form>
-
-            <div
-              className={`rounded-xl border p-4 text-xs space-y-1.5 ${
-                shieldOutput.blocked
-                  ? 'border-[#FDBA74] bg-[#FFF7ED] text-[#9A3412]'
-                  : 'border-[#A7F3D0] bg-[#ECFDF5] text-[#065F46]'
-              }`}
-            >
-              <div className="font-bold">
-                {shieldOutput.blocked ? 'BLOCKED BY SHIELD' : 'PASSED INSPECTION'} (Severity:{' '}
-                {shieldOutput.severity})
-              </div>
-              <p>{shieldOutput.reason}</p>
-            </div>
+            <span className="font-mono text-[11px] text-amber-400">
+              {pendingHitl.length > 0 ? `$${pendingHitl[0].amountUsd.toFixed(0)} HITL GATE ACTIVE` : 'ALL GATES CLEAR'}
+            </span>
           </div>
-        </div>
+          <ProjectWorkflowTree
+            theme="auto"
+            clientName={pendingHitl[0]?.agentName || 'Akash Commerce Ops'}
+            onboardedDate={pendingHitl[0] ? `$${pendingHitl[0].amountUsd.toFixed(0)} Cap Gate` : 'ARMED'}
+            taskTitle={pendingHitl[0]?.actionSummary.slice(0, 32) || 'Refund Policy Review'}
+            notesTitle="HMAC Audit Proof"
+            notesUpdated={chainStatus.valid ? `${snapshot.auditLedger.length}/${snapshot.auditLedger.length} Valid` : 'Check'}
+            notesPreview={pendingHitl[0]?.reason || 'Transactions >= $100 pause cleanly for human operator signature before dispatch.'}
+            subtasksHeading="Planned Remediation Steps"
+            subtaskTitle={pendingHitl[0] ? `Approve $${pendingHitl[0].amountUsd.toFixed(0)} Payout` : 'Verify Scoped RBAC Policy'}
+            rolesPillLabel="Assigned Reviewers"
+            pmRoleTitle="Akash Jadon (Owner)"
+            pmRoleSubtitle="Human Intervention Approver"
+            uxRoleTitle="Prompt Shield & MCP"
+            uxRoleSubtitle="Guardrail Policy Enforcer"
+          />
+        </section>
 
-        {/* Scoped MCP Gateway + Live Evals */}
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-          {/* Scoped MCP Tester */}
-          <div className="rounded-xl border border-[#E6E2D8] bg-white p-5 space-y-4">
-            <div className="flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-[#059669]" />
-              <div>
-                <h2 className="text-sm font-bold text-[#141413]">Scoped MCP Gateway (/api/mcp)</h2>
-                <p className="text-xs text-[#5C5A54]">
-                  JSON-RPC 2.0 server enforcing read / write / guarded RBAC scopes.
-                </p>
+        {/* Middle Side-by-Side: Scoped MCP Gateway + Automated Agent Eval Suite (matches step_30.png) */}
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Terminal className="w-4 h-4 text-sky-400" />
+                <h2 className="text-base font-bold text-[var(--cg-ink)]">Scoped MCP Gateway (/api/mcp)</h2>
               </div>
+              <select
+                value={mcpScopeMode}
+                onChange={(e) => setMcpScopeMode(e.target.value as ToolScope)}
+                className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] px-2.5 py-1 text-xs font-mono text-[var(--cg-ink)]"
+              >
+                <option value="read">Scopes: Read-Only</option>
+                <option value="write">Scopes: Read + Write</option>
+                <option value="guarded">Scopes: Full Guarded</option>
+              </select>
             </div>
 
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 disabled={mcpBusy}
-                onClick={() =>
-                  handleCallMcp({ method: 'tools/list', allowedScopes: ['read', 'write'] })
-                }
-                className="rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-1.5 text-xs font-mono font-medium hover:border-[#141413] cursor-pointer"
+                onClick={() => void handleCallMcp({ method: 'tools/list', allowedScopes: [mcpScopeMode] })}
+                className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--cg-ink)] hover:border-sky-500/60 cursor-pointer"
               >
                 List Scoped MCP Tools
               </button>
@@ -290,147 +244,162 @@ export default function GuardrailsPage() {
                 type="button"
                 disabled={mcpBusy}
                 onClick={() =>
-                  handleCallMcp({
+                  void handleCallMcp({
                     method: 'tools/call',
                     toolName: 'shopify_get_products',
-                    args: { limit: 3 },
+                    args: { query: 'low_stock' },
                     allowedScopes: ['read'],
                   })
                 }
-                className="rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1.5 text-xs font-mono font-medium text-[#065F46] cursor-pointer"
+                className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-400 cursor-pointer"
               >
-                Call shopify_get_products (read)
+                Call shopify_get_products
               </button>
               <button
                 type="button"
                 disabled={mcpBusy}
                 onClick={() =>
-                  handleCallMcp({
+                  void handleCallMcp({
                     method: 'tools/call',
                     toolName: 'shopify_issue_refund',
-                    args: { orderId: '#CG-90244', amountUsd: 640 },
-                    allowedScopes: ['read', 'write'],
+                    args: { orderId: '#CG-4812', amountUsd: 185 },
+                    allowedScopes: ['read'],
                   })
                 }
-                className="rounded-lg border border-[#FDBA74] bg-[#FFF7ED] px-3 py-1.5 text-xs font-mono font-medium text-[#C2410C] cursor-pointer"
+                className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-400 cursor-pointer"
               >
                 Test Scoped Refund RBAC Check
               </button>
             </div>
 
-            <pre className="w-full max-h-64 overflow-auto rounded-lg bg-[#141413] p-3.5 text-[11px] font-mono text-[#E7E5E4] whitespace-pre-wrap break-words">
+            <pre className="p-3.5 rounded-xl border border-[var(--cg-border)] bg-[#060911] font-mono text-[11px] text-sky-300 max-h-60 overflow-auto">
               {mcpResult}
             </pre>
           </div>
 
-          {/* Benchmark Eval Suite */}
-          <div className="rounded-xl border border-[#E6E2D8] bg-white p-5 space-y-4">
+          <div className="rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <FlaskConical className="w-4 h-4 text-[#059669]" />
-                <div>
-                  <h2 className="text-sm font-bold text-[#141413]">Reliability Eval Harness</h2>
-                  <p className="text-xs text-[#5C5A54]">
-                    Verifies math bypass, prompt shield, HITL caps, n8n parser &amp; MCP RBAC.
-                  </p>
+                <FlaskConical className="w-4 h-4 text-emerald-400" />
+                <h2 className="text-base font-bold text-[var(--cg-ink)]">Automated Agent Eval Suite</h2>
+              </div>
+              <button
+                type="button"
+                disabled={evalBusy}
+                onClick={handleRunEvals}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 px-3.5 py-1.5 text-xs font-bold text-zinc-950 cursor-pointer"
+              >
+                <Play className="w-3 h-3" />
+                <span>{evalBusy ? 'Running...' : 'Run Eval Suite'}</span>
+              </button>
+            </div>
+
+            {evalSummary ? (
+              <div className="space-y-2">
+                <div className="text-xs font-bold text-emerald-400 font-mono">
+                  Passed {evalSummary.passed}/{evalSummary.total} ({evalSummary.passRate}%)
+                </div>
+                <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                  {evalSummary.cases.map((c) => (
+                    <div
+                      key={c.id}
+                      className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                    >
+                      <span className="flex items-center gap-2 text-[var(--cg-ink)] min-w-0 truncate">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <span className="truncate">{c.name}</span>
+                      </span>
+                      <span className="font-mono text-[10px] text-[var(--cg-muted)] shrink-0">
+                        {c.latencyMs}ms
+                      </span>
+                    </div>
+                  ))}
                 </div>
               </div>
-              {evalSummary && (
-                <span className="rounded-full bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#059669]">
-                  {evalSummary.passed}/{evalSummary.total} Passed ({evalSummary.passRate}%)
-                </span>
-              )}
-            </div>
-
-            {!evalSummary ? (
-              <div className="rounded-lg border border-dashed border-[#D1CBC0] bg-[#F8F7F4] p-6 text-center text-xs text-[#5C5A54]">
-                Click &ldquo;Run Eval Suite&rdquo; above to execute all 8 deterministic checks.
-              </div>
             ) : (
-              <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-                {evalSummary.cases.map((c) => (
-                  <div
-                    key={c.id}
-                    className="rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 flex items-start justify-between gap-2 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <div className="font-semibold text-[#141413]">{c.name}</div>
-                      <div className="font-mono text-[10.5px] text-[#5C5A54] break-words">
-                        {c.actual}
-                      </div>
-                    </div>
-                    <span
-                      className={`shrink-0 font-mono text-[11px] font-bold ${
-                        c.passed ? 'text-[#059669]' : 'text-[#C2410C]'
-                      }`}
-                    >
-                      {c.passed ? 'PASS' : 'FAIL'}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              <p className="text-xs text-[var(--cg-secondary)] leading-relaxed">
+                Click <strong>Run Eval Suite</strong> to verify math bypass, prompt-injection blocking, scoped Shopify MCP lookup, HITL cap gating, and n8n workflow integrity live.
+              </p>
             )}
           </div>
-        </div>
+        </section>
 
-        {/* Chained SHA-256 HMAC Audit Ledger */}
-        <div className="rounded-xl border border-[#E6E2D8] bg-white p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#059669]" />
-              <div>
-                <h2 className="text-sm font-bold text-[#141413]">
-                  Immutable SHA-256 HMAC Audit Ledger
-                </h2>
-                <p className="text-xs text-[#5C5A54]">
-                  Cryptographically chained action receipts across chat, workflows, and approvals.
-                </p>
+        {/* Prompt Shield + HMAC Audit Log */}
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 space-y-3">
+            <h2 className="text-base font-bold text-[var(--cg-ink)] flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-amber-400" />
+              <span>Prompt Injection Shield Tester</span>
+            </h2>
+            <form onSubmit={handleTestShield} className="space-y-3">
+              <textarea
+                rows={2}
+                value={shieldInput}
+                onChange={(e) => setShieldInput(e.target.value)}
+                className="w-full rounded-xl border border-[var(--cg-border)] bg-[var(--cg-bg)] p-3 font-mono text-xs text-[var(--cg-ink)]"
+              />
+              <div className="flex items-center gap-2">
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[var(--cg-btn-bg)] text-[var(--cg-btn-fg)] px-3.5 py-1.5 text-xs font-semibold cursor-pointer"
+                >
+                  Scan Payload
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const clean = 'Check active inventory for NorthStar Espresso Grinder Pro.';
+                    setShieldInput(clean);
+                    setShieldOutput(evaluatePromptShield(clean));
+                  }}
+                  className="rounded-lg border border-[var(--cg-border)] px-3 py-1.5 text-xs font-semibold text-[var(--cg-secondary)] cursor-pointer"
+                >
+                  Load Clean Query
+                </button>
               </div>
+            </form>
+            <div
+              className={`p-3 rounded-xl border text-xs font-mono ${
+                shieldOutput.blocked
+                  ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
+                  : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+              }`}
+            >
+              {shieldOutput.blocked ? `BLOCKED: ${shieldOutput.reason}` : 'PASSED: Clean request'}
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-1 font-mono text-[11px] font-semibold text-[#059669]">
-              <Terminal className="w-3.5 h-3.5" />
-              {chainStatus.valid
-                ? `Chain Verified (${chainStatus.verifiedCount}/${snapshot.auditLedger.length})`
-                : `Tamper Detected (${chainStatus.brokenIds.length})`}
-            </span>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-[#E6E2D8] text-[11px] font-mono uppercase text-[#847F75]">
-                  <th className="py-2 pr-4">Seq</th>
-                  <th className="py-2 pr-4">Actor</th>
-                  <th className="py-2 pr-4">Action</th>
-                  <th className="py-2 pr-4">Scope</th>
-                  <th className="py-2 pr-4">Status</th>
-                  <th className="py-2 pr-4">HMAC Digest</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...snapshot.auditLedger]
-                  .sort((a, b) => b.seq - a.seq)
-                  .slice(0, 12)
-                  .map((entry) => (
-                    <tr key={entry.id} className="border-b border-[#F2EFE8]">
-                      <td className="py-2.5 pr-4 font-mono">#{entry.seq}</td>
-                      <td className="py-2.5 pr-4 font-semibold text-[#141413]">{entry.actor}</td>
-                      <td className="py-2.5 pr-4 font-mono text-[#5C5A54]">{entry.action}</td>
-                      <td className="py-2.5 pr-4 font-mono text-[#847F75]">{entry.scope}</td>
-                      <td className="py-2.5 pr-4">
-                        <span className="rounded px-2 py-0.5 font-mono text-[10.5px] font-semibold bg-[#F2EFE8] text-[#141413]">
-                          {entry.status}
-                        </span>
-                      </td>
-                      <td className="py-2.5 pr-4 font-mono text-[11px] text-[#059669]">
-                        {entry.hmacDigest.slice(0, 20)}...
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
+          <div className="rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-[var(--cg-ink)]">Immutable SHA-256 HMAC Audit Log</h2>
+              <span className="font-mono text-[11px] text-emerald-400">
+                {chainStatus.valid
+                  ? `Chain Verified (${snapshot.auditLedger.length}/${snapshot.auditLedger.length})`
+                  : 'Mismatch'}
+              </span>
+            </div>
+            <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
+              {[...snapshot.auditLedger].reverse().map((row) => (
+                <div
+                  key={row.id}
+                  className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-bg)] p-2.5 text-xs flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <div className="font-mono font-semibold text-[var(--cg-ink)] truncate">
+                      {row.actor} · {row.action}
+                    </div>
+                    <div className="font-mono text-[10px] text-[var(--cg-muted)] truncate">
+                      HMAC: {row.hmacDigest.slice(0, 26)}…
+                    </div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded bg-sky-500/10 text-sky-400 font-mono text-[10px] shrink-0">
+                    {row.scope}:{row.status}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        </section>
       </div>
     </AppShell>
   );

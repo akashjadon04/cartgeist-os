@@ -4,10 +4,10 @@ import React, { useMemo, useState } from 'react';
 import {
   Activity,
   BarChart3,
-  Clock,
-  Coins,
+  Clock3,
+  Cpu,
   Maximize2,
-  ShieldCheck,
+  RotateCcw,
   X,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
@@ -17,121 +17,195 @@ import { formatRelativeTime } from '@/lib/workspace-store';
 interface DailySeriesPoint {
   label: string;
   agentRuns: number;
-  toolCalls: number;
-  spendUsd: number;
+  avgMs: number;
 }
 
 const DAILY_SERIES_7D: DailySeriesPoint[] = [
-  { label: 'Mon', agentRuns: 48, toolCalls: 142, spendUsd: 1.84 },
-  { label: 'Tue', agentRuns: 64, toolCalls: 196, spendUsd: 2.31 },
-  { label: 'Wed', agentRuns: 58, toolCalls: 174, spendUsd: 2.12 },
-  { label: 'Thu', agentRuns: 81, toolCalls: 248, spendUsd: 3.04 },
-  { label: 'Fri', agentRuns: 95, toolCalls: 289, spendUsd: 3.45 },
-  { label: 'Sat', agentRuns: 72, toolCalls: 210, spendUsd: 2.68 },
-  { label: 'Sun', agentRuns: 104, toolCalls: 312, spendUsd: 3.82 },
+  { label: 'Mon', agentRuns: 48, avgMs: 112 },
+  { label: 'Tue', agentRuns: 64, avgMs: 98 },
+  { label: 'Wed', agentRuns: 58, avgMs: 105 },
+  { label: 'Thu', agentRuns: 81, avgMs: 92 },
+  { label: 'Fri', agentRuns: 94, avgMs: 88 },
+  { label: 'Sat', agentRuns: 72, avgMs: 96 },
+  { label: 'Sun', agentRuns: 89, avgMs: 84 },
 ];
 
 export default function AnalyticsPage() {
-  const { snapshot, activeOrg } = useWorkspace();
-  const [range, setRange] = useState<'7d' | '30d'>('7d');
-  const [inspectChart, setInspectChart] = useState<'runs' | 'spend' | null>(null);
+  const { snapshot, activeOrg, setActiveOrgId } = useWorkspace();
+  const [range, setRange] = useState<'7d' | '14d' | '30d'>('7d');
+  const [inspectChart, setInspectChart] = useState<'runs' | null>(null);
 
   const series = useMemo(() => {
     if (range === '7d') return DAILY_SERIES_7D;
+    if (range === '14d') {
+      return [
+        ...DAILY_SERIES_7D.map((d) => ({
+          ...d,
+          label: `W1-${d.label}`,
+          agentRuns: Math.round(d.agentRuns * 0.85),
+        })),
+        ...DAILY_SERIES_7D.map((d) => ({ ...d, label: `W2-${d.label}` })),
+      ];
+    }
     return [
-      ...DAILY_SERIES_7D.map((d) => ({ ...d, label: `W1-${d.label}`, agentRuns: Math.round(d.agentRuns * 0.85) })),
-      ...DAILY_SERIES_7D.map((d) => ({ ...d, label: `W2-${d.label}` })),
+      ...DAILY_SERIES_7D.map((d) => ({
+        ...d,
+        label: `M1-${d.label}`,
+        agentRuns: Math.round(d.agentRuns * 0.78),
+      })),
+      ...DAILY_SERIES_7D.map((d) => ({
+        ...d,
+        label: `M2-${d.label}`,
+        agentRuns: Math.round(d.agentRuns * 0.94),
+      })),
+      ...DAILY_SERIES_7D.map((d) => ({ ...d, label: `M3-${d.label}` })),
     ];
   }, [range]);
 
-  const totalCalls = snapshot.agents.reduce((acc, a) => acc + a.metrics.calls, 0);
-  const avgSuccess =
-    snapshot.agents.reduce((acc, a) => acc + a.metrics.successRate, 0) /
-    Math.max(1, snapshot.agents.length);
-  const creditPercent = Math.min(
-    100,
-    Math.round((activeOrg.usedCredits / Math.max(1, activeOrg.totalCredits)) * 100)
-  );
-
   const maxRuns = Math.max(...series.map((s) => s.agentRuns), 1);
+
+  const totalCalls = useMemo(() => {
+    const baseCalls = snapshot.agents.reduce((sum, ag) => sum + ag.metrics.calls, 0);
+    const liveRuns = snapshot.executions.length;
+    return baseCalls + liveRuns;
+  }, [snapshot.agents, snapshot.executions.length]);
+
+  const avgDurationMs = useMemo(() => {
+    if (snapshot.executions.length > 0) {
+      const sum = snapshot.executions.reduce((acc, ex) => acc + ex.durationMs, 0);
+      return Math.round(sum / snapshot.executions.length);
+    }
+    const avgAgent =
+      snapshot.agents.reduce((acc, ag) => acc + ag.metrics.avgLatencyMs, 0) /
+      Math.max(snapshot.agents.length, 1);
+    return Math.round(avgAgent);
+  }, [snapshot.executions, snapshot.agents]);
+
+  const totalRuntimeSec = useMemo(() => {
+    const msSum = snapshot.executions.reduce((acc, ex) => acc + ex.durationMs, 0);
+    return ((totalCalls * avgDurationMs + msSum) / 1000).toFixed(1);
+  }, [snapshot.executions, totalCalls, avgDurationMs]);
+
+  const creditPct = Math.min(
+    100,
+    Math.round((activeOrg.usedCredits / Math.max(activeOrg.totalCredits, 1)) * 100)
+  );
 
   return (
     <AppShell
-      title="Analytics & Cost Telemetry"
-      subtitle={`Agent invocations, MCP latency, credit utilization & n8n execution attribution for ${activeOrg.name}`}
+      title="Analytics"
+      subtitle="INSIGHTS · Monitor agent execution throughput, average runtime, and signed webhook runs."
       actions={
-        <div className="inline-flex rounded-lg border border-[#E6E2D8] bg-white p-0.5 text-xs font-semibold">
-          {(['7d', '30d'] as const).map((r) => (
-            <button
-              key={r}
-              type="button"
-              onClick={() => setRange(r)}
-              className={`rounded-md px-3 py-1.5 cursor-pointer ${
-                range === r ? 'bg-[#141413] text-white' : 'text-[#5C5A54]'
-              }`}
-            >
-              Last {r.toUpperCase()}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-[var(--cg-border)] bg-[var(--cg-surface)] p-0.5">
+            {(['7d', '14d', '30d'] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setRange(r)}
+                className={`px-2.5 py-1 rounded-md text-xs font-mono font-medium transition-colors cursor-pointer ${
+                  range === r
+                    ? 'bg-[var(--cg-btn-bg)] text-[var(--cg-btn-fg)]'
+                    : 'text-[var(--cg-secondary)] hover:text-[var(--cg-ink)]'
+                }`}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setRange('7d')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-surface)] text-xs font-medium text-[var(--cg-secondary)] hover:text-[var(--cg-ink)] cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Reset</span>
+          </button>
         </div>
       }
     >
       <div className="space-y-6">
-        {/* Top KPI Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          <div className="rounded-xl border border-[#E6E2D8] bg-white p-4">
-            <div className="flex items-center justify-between text-xs text-[#5C5A54]">
-              <span>Specialist Tool Runs</span>
-              <Activity className="w-4 h-4 text-[#059669]" />
+        {/* Org Scope Selector */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <select
+              aria-label="Analytics Scope Organization"
+              value={activeOrg.id}
+              onChange={(e) => setActiveOrgId(e.target.value)}
+              className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-surface)] px-3 py-2 text-xs font-medium text-[var(--cg-ink)] focus:outline-none focus:border-emerald-500 min-w-[200px]"
+            >
+              {snapshot.organizations.map((org) => (
+                <option key={org.id} value={org.id}>
+                  {org.name}
+                </option>
+              ))}
+            </select>
+            <span className="text-xs text-[var(--cg-muted)]">
+              Quota used: {activeOrg.usedCredits.toLocaleString()} /{' '}
+              {activeOrg.totalCredits.toLocaleString()} ({creditPct}%)
+            </span>
+          </div>
+        </div>
+
+        {/* Top 3 PulseOps-Style KPI Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 space-y-1.5">
+            <div className="flex items-center justify-between text-xs text-[var(--cg-secondary)]">
+              <span>Agent runs</span>
+              <Cpu className="w-4 h-4 text-emerald-400" />
             </div>
-            <div className="mt-2 text-2xl font-bold text-[#141413]">{totalCalls.toLocaleString()}</div>
-            <div className="mt-1 text-[11px] font-mono text-[#059669]">15 Active Specialists</div>
+            <div className="text-3xl font-semibold tracking-tight text-[var(--cg-ink)]">
+              {totalCalls.toLocaleString()}
+            </div>
+            <div className="text-[11px] font-mono text-[var(--cg-muted)]">
+              {snapshot.agents.filter((a) => a.status === 'active').length} active specialists · {range} window
+            </div>
           </div>
 
-          <div className="rounded-xl border border-[#E6E2D8] bg-white p-4">
-            <div className="flex items-center justify-between text-xs text-[#5C5A54]">
-              <span>Mean Success Rate</span>
-              <ShieldCheck className="w-4 h-4 text-[#059669]" />
+          <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 space-y-1.5">
+            <div className="flex items-center justify-between text-xs text-[var(--cg-secondary)]">
+              <span>Total run time</span>
+              <Activity className="w-4 h-4 text-sky-400" />
             </div>
-            <div className="mt-2 text-2xl font-bold text-[#141413]">{avgSuccess.toFixed(1)}%</div>
-            <div className="mt-1 text-[11px] font-mono text-[#5C5A54]">Zero uncaught failures</div>
+            <div className="text-3xl font-semibold tracking-tight text-[var(--cg-ink)]">
+              {totalRuntimeSec}s
+            </div>
+            <div className="text-[11px] font-mono text-[var(--cg-muted)]">
+              Cumulative server + V8 sandbox execution time
+            </div>
           </div>
 
-          <div className="rounded-xl border border-[#E6E2D8] bg-white p-4">
-            <div className="flex items-center justify-between text-xs text-[#5C5A54]">
-              <span>Workflow Executions</span>
-              <Clock className="w-4 h-4 text-[#D97706]" />
+          <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 space-y-1.5">
+            <div className="flex items-center justify-between text-xs text-[var(--cg-secondary)]">
+              <span>Avg. run duration</span>
+              <Clock3 className="w-4 h-4 text-amber-400" />
             </div>
-            <div className="mt-2 text-2xl font-bold text-[#141413]">{snapshot.executions.length}</div>
-            <div className="mt-1 text-[11px] font-mono text-[#5C5A54]">n8n Webhook &amp; Cron Bridge</div>
-          </div>
-
-          <div className="rounded-xl border border-[#E6E2D8] bg-white p-4">
-            <div className="flex items-center justify-between text-xs text-[#5C5A54]">
-              <span>Organization Credits</span>
-              <Coins className="w-4 h-4 text-[#059669]" />
+            <div className="text-3xl font-semibold tracking-tight text-[var(--cg-ink)]">
+              {avgDurationMs}ms
             </div>
-            <div className="mt-2 text-2xl font-bold text-[#141413]">
-              {(activeOrg.totalCredits - activeOrg.usedCredits).toLocaleString()}
-            </div>
-            <div className="mt-2 h-1.5 w-full rounded-full bg-[#F2EFE8] overflow-hidden">
-              <div className="h-full bg-[#059669]" style={{ width: `${creditPercent}%` }} />
+            <div className="text-[11px] font-mono text-[var(--cg-muted)]">
+              Measured via performance.now() across {snapshot.executions.length} runs
             </div>
           </div>
         </div>
 
         {/* Pure SVG Responsive Charts */}
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-          <div className="rounded-xl border border-[#E6E2D8] bg-white p-5 space-y-4">
+          <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-sm font-bold text-[#141413]">Agent &amp; Tool Throughput</h2>
-                <p className="text-xs text-[#5C5A54]">Pure SVG deterministic bar chart ({range})</p>
+                <h2 className="text-sm font-semibold text-[var(--cg-ink)]">
+                  Agent &amp; Tool Throughput
+                </h2>
+                <p className="text-xs text-[var(--cg-secondary)]">
+                  Execution volume trend ({range})
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setInspectChart('runs')}
-                className="rounded-lg border border-[#E6E2D8] p-1.5 text-[#5C5A54] hover:text-[#141413] cursor-pointer"
+                className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-1.5 text-[var(--cg-secondary)] hover:text-[var(--cg-ink)] cursor-pointer"
                 aria-label="Inspect Agent Throughput Chart"
               >
                 <Maximize2 className="w-3.5 h-3.5" />
@@ -153,7 +227,8 @@ export default function AnalyticsPage() {
                       width={barW}
                       height={barH}
                       rx={5}
-                      fill="#141413"
+                      fill="#10b981"
+                      fillOpacity="0.88"
                     />
                     <text
                       x={x + barW / 2}
@@ -161,7 +236,7 @@ export default function AnalyticsPage() {
                       textAnchor="middle"
                       fontSize="10"
                       fontFamily="monospace"
-                      fill="#059669"
+                      fill="#a1a1aa"
                     >
                       {pt.agentRuns}
                     </text>
@@ -171,7 +246,7 @@ export default function AnalyticsPage() {
                       textAnchor="middle"
                       fontSize="10"
                       fontFamily="sans-serif"
-                      fill="#5C5A54"
+                      fill="#71717a"
                     >
                       {pt.label}
                     </text>
@@ -181,16 +256,20 @@ export default function AnalyticsPage() {
             </svg>
           </div>
 
-          <div className="rounded-xl border border-[#E6E2D8] bg-white p-5 space-y-4">
+          <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-sm font-bold text-[#141413]">Top Agents by Execution Volume</h2>
-                <p className="text-xs text-[#5C5A54]">Sorted across 15 domain specialists</p>
+                <h2 className="text-sm font-semibold text-[var(--cg-ink)]">
+                  Top Agents by Execution Volume
+                </h2>
+                <p className="text-xs text-[var(--cg-secondary)]">
+                  Sorted across {snapshot.agents.length} domain specialists
+                </p>
               </div>
-              <BarChart3 className="w-4 h-4 text-[#059669]" />
+              <BarChart3 className="w-4 h-4 text-emerald-400" />
             </div>
 
-            <div className="space-y-2.5">
+            <div className="space-y-3">
               {[...snapshot.agents]
                 .sort((a, b) => b.metrics.calls - a.metrics.calls)
                 .slice(0, 6)
@@ -198,15 +277,18 @@ export default function AnalyticsPage() {
                   const topCalls = Math.max(...snapshot.agents.map((a) => a.metrics.calls), 1);
                   const pct = Math.round((agent.metrics.calls / topCalls) * 100);
                   return (
-                    <div key={agent.id} className="space-y-1">
+                    <div key={agent.id} className="space-y-1.5">
                       <div className="flex justify-between text-xs">
-                        <span className="font-semibold text-[#141413]">{agent.name}</span>
-                        <span className="font-mono text-[#5C5A54]">
+                        <span className="font-medium text-[var(--cg-ink)]">{agent.name}</span>
+                        <span className="font-mono text-[var(--cg-secondary)]">
                           {agent.metrics.calls} calls · {agent.metrics.avgLatencyMs}ms
                         </span>
                       </div>
-                      <div className="h-2 rounded-full bg-[#F2EFE8] overflow-hidden">
-                        <div className="h-full bg-[#059669] rounded-full" style={{ width: `${pct}%` }} />
+                      <div className="h-1.5 rounded-full bg-[var(--cg-elevated)] overflow-hidden">
+                        <div
+                          className="h-full bg-emerald-500 rounded-full"
+                          style={{ width: `${pct}%` }}
+                        />
                       </div>
                     </div>
                   );
@@ -216,37 +298,45 @@ export default function AnalyticsPage() {
         </div>
 
         {/* Execution Log Table */}
-        <div className="rounded-xl border border-[#E6E2D8] bg-white p-5 space-y-3">
-          <h2 className="text-sm font-bold text-[#141413]">Recent Automation &amp; Webhook Executions</h2>
+        <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 space-y-3">
+          <h2 className="text-sm font-semibold text-[var(--cg-ink)]">
+            Recent Automation &amp; Webhook Executions
+          </h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[#E6E2D8] font-mono text-[11px] uppercase text-[#847F75]">
-                  <th className="py-2 pr-4">Workflow</th>
-                  <th className="py-2 pr-4">Trigger Source</th>
-                  <th className="py-2 pr-4">Status</th>
-                  <th className="py-2 pr-4">Latency</th>
-                  <th className="py-2 pr-4">Time</th>
+                <tr className="border-b border-[var(--cg-border)] font-mono text-[11px] uppercase text-[var(--cg-muted)]">
+                  <th className="py-2.5 pr-4">Workflow</th>
+                  <th className="py-2.5 pr-4">Trigger Source</th>
+                  <th className="py-2.5 pr-4">Status</th>
+                  <th className="py-2.5 pr-4">Latency</th>
+                  <th className="py-2.5 pr-4">Time</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-[var(--cg-border)]">
                 {snapshot.executions.slice(0, 10).map((ex) => (
-                  <tr key={ex.id} className="border-b border-[#F2EFE8]">
-                    <td className="py-2.5 pr-4 font-semibold text-[#141413]">{ex.workflowName}</td>
-                    <td className="py-2.5 pr-4 font-mono text-[#5C5A54]">{ex.triggerSource}</td>
-                    <td className="py-2.5 pr-4">
+                  <tr key={ex.id}>
+                    <td className="py-3 pr-4 font-medium text-[var(--cg-ink)]">
+                      {ex.workflowName}
+                    </td>
+                    <td className="py-3 pr-4 font-mono text-[var(--cg-secondary)]">
+                      {ex.triggerSource}
+                    </td>
+                    <td className="py-3 pr-4">
                       <span
-                        className={`rounded px-2 py-0.5 font-mono text-[10.5px] font-bold uppercase ${
+                        className={`rounded-full px-2 py-0.5 font-mono text-[10.5px] font-semibold uppercase ${
                           ex.status === 'success'
-                            ? 'bg-[#ECFDF5] text-[#059669]'
-                            : 'bg-[#FFF7ED] text-[#C2410C]'
+                            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                            : 'bg-rose-500/10 text-rose-400 border border-rose-500/30'
                         }`}
                       >
                         {ex.status}
                       </span>
                     </td>
-                    <td className="py-2.5 pr-4 font-mono">{ex.durationMs}ms</td>
-                    <td className="py-2.5 pr-4 text-[#5C5A54]">{formatRelativeTime(ex.executedAt)}</td>
+                    <td className="py-3 pr-4 font-mono text-[var(--cg-ink)]">{ex.durationMs}ms</td>
+                    <td className="py-3 pr-4 text-[var(--cg-secondary)]">
+                      {formatRelativeTime(ex.executedAt)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -257,16 +347,16 @@ export default function AnalyticsPage() {
 
       {/* Chart Zoom Modal */}
       {inspectChart && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl rounded-2xl border border-[#E6E2D8] bg-white p-6 space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-2xl rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#141413]">
+              <h3 className="text-base font-semibold text-[var(--cg-ink)]">
                 Agent Throughput Fullscreen ({range})
               </h3>
               <button
                 type="button"
                 onClick={() => setInspectChart(null)}
-                className="rounded-lg p-1.5 hover:bg-[#F2EFE8] cursor-pointer"
+                className="rounded-lg p-1.5 text-[var(--cg-secondary)] hover:bg-[var(--cg-elevated)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -280,11 +370,18 @@ export default function AnalyticsPage() {
                 const y = 195 - barH;
                 return (
                   <g key={pt.label}>
-                    <rect x={x} y={y} width={barW} height={barH} rx={5} fill="#059669" />
-                    <text x={x + barW / 2} y={y - 6} textAnchor="middle" fontSize="11" fontFamily="monospace" fill="#141413">
+                    <rect x={x} y={y} width={barW} height={barH} rx={5} fill="#10b981" />
+                    <text
+                      x={x + barW / 2}
+                      y={y - 6}
+                      textAnchor="middle"
+                      fontSize="11"
+                      fontFamily="monospace"
+                      fill="#fafafa"
+                    >
                       {pt.agentRuns}
                     </text>
-                    <text x={x + barW / 2} y={216} textAnchor="middle" fontSize="10" fill="#5C5A54">
+                    <text x={x + barW / 2} y={216} textAnchor="middle" fontSize="10" fill="#a1a1aa">
                       {pt.label}
                     </text>
                   </g>

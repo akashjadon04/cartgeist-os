@@ -3,12 +3,16 @@
 import React, { use, useState } from 'react';
 import Link from 'next/link';
 import {
+  Activity,
   ArrowLeft,
-  Clock,
+  Bot,
+  CalendarClock,
+  FileText,
   Play,
   Plus,
-  Settings2,
-  ShieldAlert,
+  Settings,
+  Square,
+  Wrench,
   X,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
@@ -25,9 +29,9 @@ export default function AgentDetailPage({
 }) {
   const { agentId } = use(params);
   const { snapshot, updateAgent, addToolToAgent, recordAuditEvent } = useWorkspace();
-
   const agent = snapshot.agents.find((a) => a.id === agentId) ?? snapshot.agents[0];
 
+  const [activeTab, setActiveTab] = useState<'tools' | 'calls' | 'performance' | 'scheduling'>('tools');
   const [configOpen, setConfigOpen] = useState(false);
   const [cfgName, setCfgName] = useState(agent.name);
   const [cfgRole, setCfgRole] = useState(agent.role);
@@ -39,8 +43,6 @@ export default function AgentDetailPage({
   const [toolName, setToolName] = useState('');
   const [toolDesc, setToolDesc] = useState('');
   const [toolScope, setToolScope] = useState<ToolScope>('read');
-  const [toolParamKey, setToolParamKey] = useState('query');
-
   const [testResults, setTestResults] = useState<
     Record<string, { output: Record<string, unknown>; latencyMs: number; ranAt: string }>
   >({});
@@ -61,22 +63,13 @@ export default function AgentDetailPage({
     e.preventDefault();
     if (!toolName.trim()) return;
     const cleanName = toolName.trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_');
-    const newTool: Omit<AgentTool, 'id'> = {
+    addToolToAgent(agent.id, {
       name: cleanName,
       description: toolDesc.trim() || `Scoped ${toolScope} tool on ${agent.name}.`,
       scope: toolScope,
       requiresApproval: toolScope === 'guarded',
-      inputSchema: toolParamKey.trim()
-        ? {
-            [toolParamKey.trim()]: {
-              type: 'string',
-              description: 'Tool input argument',
-              required: true,
-            },
-          }
-        : {},
-    };
-    addToolToAgent(agent.id, newTool);
+      inputSchema: { query: { type: 'string', description: 'Input parameter', required: true } },
+    });
     setToolName('');
     setToolDesc('');
     setAddToolOpen(false);
@@ -84,282 +77,328 @@ export default function AgentDetailPage({
 
   const handleRunToolTest = (tool: AgentTool) => {
     const t0 = performance.now();
-    const sampleInput: Record<string, unknown> = {};
-    for (const key of Object.keys(tool.inputSchema)) {
-      sampleInput[key] = key.includes('amount') ? 45 : 'sample_check';
-    }
-    const output = simulateToolOutput(tool.name, sampleInput, snapshot);
-    const latencyMs = Math.max(18, Math.round(performance.now() - t0 + 34));
+    const output = simulateToolOutput(tool.name, { query: 'live_verification' }, snapshot);
+    const latencyMs = Math.max(2, Math.round(performance.now() - t0));
     const ranAt = new Date().toISOString();
-
-    setTestResults((prev) => ({
-      ...prev,
-      [tool.id]: { output, latencyMs, ranAt },
-    }));
-
-    updateAgent(agent.id, {
-      metrics: {
-        ...agent.metrics,
-        calls: agent.metrics.calls + 1,
-      },
-    });
-
+    setTestResults((prev) => ({ ...prev, [tool.id]: { output, latencyMs, ranAt } }));
+    updateAgent(agent.id, { metrics: { ...agent.metrics, calls: agent.metrics.calls + 1 } });
     recordAuditEvent({
       actor: agent.name,
       action: `${tool.name} (tool_test)`,
       scope: tool.scope,
-      target: 'Agent Detail Tool Runner',
+      target: 'Agent Detail Runner',
       status: 'verified',
-      payload: { input: sampleInput, output },
+      payload: output,
     });
   };
 
+  const recentAudit = snapshot.auditLedger.filter((a) =>
+    a.actor.toLowerCase().includes(agent.name.split(' ')[0].toLowerCase())
+  );
+
   return (
-    <AppShell
-      title={agent.name}
-      subtitle={`${agent.role} · Model: ${agent.model}`}
-      actions={
-        <div className="flex items-center gap-2 flex-wrap">
-          <Link
-            href="/agents_and_tools"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E6E2D8] bg-white text-xs font-semibold text-[#141413]"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>All Agents</span>
-          </Link>
-          <button
-            type="button"
-            onClick={() => {
-              setCfgName(agent.name);
-              setCfgRole(agent.role);
-              setCfgModel(agent.model);
-              setCfgStatus(agent.status);
-              setCfgPrompt(agent.systemPrompt);
-              setConfigOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E6E2D8] bg-white text-xs font-semibold text-[#141413] hover:border-[#059669]"
-          >
-            <Settings2 className="w-3.5 h-3.5" />
-            <span>Configure Agent</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setAddToolOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141413] text-white text-xs font-semibold hover:bg-[#292926]"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add Tool</span>
-          </button>
-        </div>
-      }
-    >
+    <AppShell hideHeaderTitle>
       <div className="space-y-6">
-        {/* Top Metadata + Schedule Toggle */}
-        <section className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          <div className="lg:col-span-2 rounded-2xl border border-[#E6E2D8] bg-white p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="px-2.5 py-0.5 rounded-md bg-[#F2EFE8] text-[11px] font-mono uppercase font-semibold text-[#141413]">
-                {agent.category}
-              </span>
-              <span className="text-xs font-mono text-[#847F75]">
-                {agent.metrics.calls.toLocaleString()} executions · {agent.metrics.avgLatencyMs}ms avg ·{' '}
-                {agent.metrics.successRate}% success
-              </span>
-            </div>
-            <p className="text-sm text-[#2C2B28] leading-relaxed">{agent.description}</p>
-            <div className="p-3 rounded-xl bg-[#F8F7F4] border border-[#E6E2D8]">
-              <div className="text-[10px] font-mono uppercase text-[#847F75] mb-1">
-                System Prompt Contract
-              </div>
-              <p className="text-xs font-mono text-[#141413] leading-relaxed">
-                {agent.systemPrompt}
-              </p>
-            </div>
-          </div>
+        {/* Back link */}
+        <Link
+          href="/agents_and_tools"
+          className="inline-flex items-center gap-1.5 text-xs font-mono text-[var(--cg-muted)] hover:text-[var(--cg-ink)]"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to Agents &amp; tools</span>
+        </Link>
 
-          <div className="rounded-2xl border border-[#E6E2D8] bg-white p-5 flex flex-col justify-between gap-4">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-[#059669]" />
-                  <h2 className="text-sm font-bold text-[#141413]">Autonomous Schedule</h2>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateAgent(agent.id, {
-                      scheduleEnabled: !agent.scheduleEnabled,
-                      status: !agent.scheduleEnabled ? 'scheduled' : 'active',
-                    })
-                  }
-                  className={`px-3 py-1 rounded-full text-xs font-mono font-semibold transition-colors ${
-                    agent.scheduleEnabled
-                      ? 'bg-[#059669] text-white'
-                      : 'bg-[#F2EFE8] text-[#5C5A54]'
-                  }`}
-                >
-                  {agent.scheduleEnabled ? 'ENABLED' : 'PAUSED'}
-                </button>
-              </div>
-              <p className="text-xs text-[#5C5A54]">
-                Periodic background check runs via Vercel Schedules &amp; MCP bridge.
-              </p>
+        {/* Hero Header matching step_63_shot_1_shopify_perf.png */}
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-start gap-4">
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-600 to-fuchsia-600 flex items-center justify-center text-white shadow-lg shrink-0">
+              <Bot className="w-7 h-7" />
             </div>
-
-            <div className="space-y-2">
-              <label className="block text-[11px] font-mono uppercase text-[#847F75]">
-                Cron Expression
-              </label>
-              <input
-                type="text"
-                value={agent.scheduleCron}
-                onChange={(e) => updateAgent(agent.id, { scheduleCron: e.target.value })}
-                className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 font-mono text-xs text-[#141413]"
-              />
-              <div className="text-[11px] font-mono text-[#847F75]">
-                Last synced: {formatRelativeTime(snapshot.profile.lastActiveAt)}
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2.5">
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--cg-ink)]">
+                  {agent.name}
+                </h1>
+                <span className="px-2 py-0.5 rounded-full border border-[var(--cg-border-strong)] bg-[var(--cg-surface)] text-[11px] font-mono text-[var(--cg-secondary)]">
+                  {agent.status}
+                </span>
+              </div>
+              <p className="text-sm text-[var(--cg-secondary)] max-w-2xl">{agent.description}</p>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[11px] font-medium">
+                  {agent.category}
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30 text-[11px] font-medium">
+                  MCP Scoped
+                </span>
+                <span className="text-xs font-mono text-[var(--cg-muted)]">
+                  Last active: {formatRelativeTime(snapshot.profile.lastActiveAt)}
+                </span>
               </div>
             </div>
           </div>
-        </section>
 
-        {/* Scoped Tools List + Per-Tool Test Runner */}
-        <section className="rounded-2xl border border-[#E6E2D8] bg-white p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-[#141413]">
-              Scoped MCP Tools ({agent.tools.length})
-            </h2>
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setAddToolOpen(true)}
-              className="text-xs font-semibold text-[#059669] hover:underline"
+              onClick={() => {
+                setCfgName(agent.name);
+                setCfgRole(agent.role);
+                setCfgModel(agent.model);
+                setCfgStatus(agent.status);
+                setCfgPrompt(agent.systemPrompt);
+                setConfigOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--cg-ink)] hover:bg-[var(--cg-elevated)] cursor-pointer"
             >
-              + Add Scoped Tool
+              <Settings className="w-3.5 h-3.5" />
+              <span>Configure</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                updateAgent(agent.id, {
+                  status: agent.status === 'active' ? 'idle' : 'active',
+                })
+              }
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-950/30 px-3.5 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-950/50 cursor-pointer"
+            >
+              <Square className="w-3 h-3" />
+              <span>{agent.status === 'active' ? 'Stop' : 'Start'}</span>
             </button>
           </div>
+        </div>
 
-          <div className="space-y-3">
-            {agent.tools.map((tool) => {
-              const res = testResults[tool.id];
-              return (
-                <div
-                  key={tool.id}
-                  className="p-4 rounded-xl border border-[#E6E2D8] bg-[#F8F7F4]/60 space-y-3"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <code className="text-sm font-mono font-bold text-[#141413]">
-                          {tool.name}
-                        </code>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase ${
-                            tool.scope === 'guarded'
-                              ? 'bg-[#FEF3C7] text-[#B45309] border border-[#FCD34D]'
-                              : tool.scope === 'write'
-                                ? 'bg-white text-[#141413] border border-[#D1CBC0]'
-                                : 'bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]'
-                          }`}
-                        >
-                          {tool.scope}
-                        </span>
-                        {tool.scope === 'guarded' && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-mono text-[#B45309]">
-                            <ShieldAlert className="w-3 h-3" />
-                            <span>$100 HITL Cap</span>
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-[#5C5A54]">{tool.description}</p>
+        {/* 4 Tabs matching PulseOps Agent Detail Tabs */}
+        <div className="inline-flex rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-1 gap-1">
+          {[
+            { id: 'tools', label: 'Tools', icon: Wrench },
+            { id: 'calls', label: 'Recent Calls', icon: FileText },
+            { id: 'performance', label: 'Performance', icon: Activity },
+            { id: 'scheduling', label: 'Scheduling', icon: CalendarClock },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id as typeof activeTab)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium cursor-pointer ${
+                  active
+                    ? 'bg-[var(--cg-elevated)] text-[var(--cg-ink)]'
+                    : 'text-[var(--cg-secondary)] hover:text-[var(--cg-ink)]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Tab Content */}
+        {activeTab === 'tools' && (
+          <section className="rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-[var(--cg-ink)]">
+                Scoped MCP Tools ({agent.tools.length})
+              </h2>
+              <button
+                type="button"
+                onClick={() => setAddToolOpen(true)}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 hover:underline cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Tool</span>
+              </button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {agent.tools.map((tool) => {
+                const res = testResults[tool.id];
+                return (
+                  <div
+                    key={tool.id}
+                    className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-bg)] p-4 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-bold text-[var(--cg-ink)]">
+                        {tool.name}
+                      </span>
+                      <span className="px-2 py-0.5 rounded font-mono text-[10px] uppercase bg-emerald-500/15 text-emerald-400">
+                        {tool.scope}
+                      </span>
                     </div>
-
+                    <p className="text-xs text-[var(--cg-secondary)]">{tool.description}</p>
                     <button
                       type="button"
                       onClick={() => handleRunToolTest(tool)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141413] text-white text-xs font-semibold hover:bg-[#292926]"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--cg-btn-bg)] text-[var(--cg-btn-fg)] text-xs font-semibold cursor-pointer"
                     >
                       <Play className="w-3 h-3" />
                       <span>Test Tool</span>
                     </button>
-                  </div>
-
-                  {res && (
-                    <div className="rounded-xl border border-[#A7F3D0] bg-white p-3 space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px] font-mono text-[#059669]">
-                        <span>Executed cleanly · {res.latencyMs}ms</span>
-                        <span>{formatRelativeTime(res.ranAt)}</span>
-                      </div>
-                      <pre className="text-[11px] font-mono text-[#141413] overflow-x-auto">
+                    {res && (
+                      <pre className="p-2.5 rounded-lg bg-black/50 border border-[var(--cg-border)] font-mono text-[10px] text-emerald-300 overflow-x-auto">
                         {JSON.stringify(res.output, null, 2)}
                       </pre>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
-      {/* Configure Agent Modal */}
-      {configOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-[#141413]/45 backdrop-blur-[2px]"
-            onClick={() => setConfigOpen(false)}
-          />
-          <div className="relative z-10 w-full max-w-lg rounded-2xl bg-white border border-[#E6E2D8] p-6 shadow-2xl space-y-4">
+        {activeTab === 'calls' && (
+          <section className="rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 space-y-3">
+            <h2 className="text-sm font-bold text-[var(--cg-ink)]">Recent Signed Calls</h2>
+            {recentAudit.length === 0 ? (
+              <p className="text-xs text-[var(--cg-secondary)]">
+                Run any tool in the Tools tab to append a verified HMAC receipt here.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {recentAudit.map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="p-3 rounded-xl border border-[var(--cg-border)] bg-[var(--cg-bg)] flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div>
+                      <div className="font-mono font-semibold text-[var(--cg-ink)]">{entry.action}</div>
+                      <div className="font-mono text-[10px] text-[var(--cg-muted)]">
+                        HMAC: {entry.hmacDigest.slice(0, 22)}…
+                      </div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-mono text-[10px] uppercase">
+                      {entry.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {activeTab === 'performance' && (
+          <section className="space-y-4">
+            <div>
+              <h2 className="text-base font-bold text-[var(--cg-ink)]">Performance Metrics</h2>
+              <p className="text-xs text-[var(--cg-secondary)]">
+                Monitor agent performance and resource utilization
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5">
+                <div className="text-xs text-[var(--cg-secondary)]">Success Rate</div>
+                <div className="mt-2 text-3xl font-bold text-emerald-400">
+                  {agent.metrics.successRate}%
+                </div>
+                <div className="mt-1 text-[11px] font-mono text-[var(--cg-muted)]">
+                  Verified policy execution
+                </div>
+              </div>
+              <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5">
+                <div className="text-xs text-[var(--cg-secondary)]">Total Runs</div>
+                <div className="mt-2 text-3xl font-bold text-[var(--cg-ink)]">
+                  {agent.metrics.calls.toLocaleString()}
+                </div>
+                <div className="mt-1 text-[11px] font-mono text-[var(--cg-muted)]">
+                  Scoped MCP invocations
+                </div>
+              </div>
+              <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5">
+                <div className="text-xs text-[var(--cg-secondary)]">Avg Duration</div>
+                <div className="mt-2 text-3xl font-bold text-[var(--cg-ink)]">
+                  {agent.metrics.avgLatencyMs}ms
+                </div>
+                <div className="mt-1 text-[11px] font-mono text-[var(--cg-muted)]">
+                  Deterministic runtime
+                </div>
+              </div>
+              <div className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5">
+                <div className="text-xs text-[var(--cg-secondary)]">Model Runtime</div>
+                <div className="mt-2 text-lg font-bold font-mono text-sky-400 truncate">
+                  {agent.model}
+                </div>
+                <div className="mt-1 text-[11px] font-mono text-[var(--cg-muted)]">
+                  $100 HITL guardrail enforced
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {activeTab === 'scheduling' && (
+          <section className="rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#141413]">Configure {agent.name}</h3>
+              <div>
+                <h2 className="text-sm font-bold text-[var(--cg-ink)]">Autonomous Cron Schedule</h2>
+                <p className="text-xs text-[var(--cg-secondary)]">
+                  Configure periodic background checks triggered via webhook or schedule.
+                </p>
+              </div>
               <button
                 type="button"
-                onClick={() => setConfigOpen(false)}
-                className="p-1 rounded-md text-[#5C5A54]"
+                onClick={() =>
+                  updateAgent(agent.id, {
+                    scheduleEnabled: !agent.scheduleEnabled,
+                    status: !agent.scheduleEnabled ? 'scheduled' : 'active',
+                  })
+                }
+                className={`px-3 py-1 rounded-full text-xs font-mono font-semibold cursor-pointer ${
+                  agent.scheduleEnabled
+                    ? 'bg-emerald-500 text-zinc-950'
+                    : 'bg-[var(--cg-elevated)] text-[var(--cg-secondary)]'
+                }`}
               >
+                {agent.scheduleEnabled ? 'ENABLED' : 'PAUSED'}
+              </button>
+            </div>
+            <input
+              type="text"
+              value={agent.scheduleCron}
+              onChange={(e) => updateAgent(agent.id, { scheduleCron: e.target.value })}
+              className="w-full max-w-md rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] px-3 py-2 font-mono text-xs text-[var(--cg-ink)]"
+            />
+          </section>
+        )}
+      </div>
+
+      {/* Configure Modal */}
+      {configOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75">
+          <div className="w-full max-w-md rounded-2xl bg-[var(--cg-surface)] border border-[var(--cg-border)] p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-[var(--cg-ink)]">Configure {agent.name}</h3>
+              <button type="button" onClick={() => setConfigOpen(false)} className="text-[var(--cg-secondary)]">
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <form onSubmit={handleSaveConfig} className="space-y-3.5">
+            <form onSubmit={handleSaveConfig} className="space-y-3">
               <div>
                 <label className="block text-xs font-semibold mb-1">Agent Name</label>
                 <input
-                  type="text"
-                  required
                   value={cfgName}
                   onChange={(e) => setCfgName(e.target.value)}
-                  className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 text-sm focus:bg-white focus:outline-none focus:border-[#059669]"
+                  className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] px-3 py-2 text-xs text-[var(--cg-ink)]"
                 />
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Role</label>
-                  <input
-                    type="text"
-                    required
-                    value={cfgRole}
-                    onChange={(e) => setCfgRole(e.target.value)}
-                    className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 text-sm focus:bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Status</label>
-                  <select
-                    value={cfgStatus}
-                    onChange={(e) => setCfgStatus(e.target.value as SpecialistAgent['status'])}
-                    className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 text-sm"
-                  >
-                    <option value="active">Active</option>
-                    <option value="scheduled">Scheduled</option>
-                    <option value="idle">Idle</option>
-                  </select>
-                </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Role</label>
+                <input
+                  value={cfgRole}
+                  onChange={(e) => setCfgRole(e.target.value)}
+                  className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] px-3 py-2 text-xs text-[var(--cg-ink)]"
+                />
               </div>
               <div>
                 <label className="block text-xs font-semibold mb-1">Model</label>
                 <select
                   value={cfgModel}
                   onChange={(e) => setCfgModel(e.target.value)}
-                  className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] px-3 py-2 text-xs text-[var(--cg-ink)]"
                 >
                   {SUPPORTED_MODELS.map((m) => (
                     <option key={m.id} value={m.id}>
@@ -374,22 +413,22 @@ export default function AgentDetailPage({
                   rows={3}
                   value={cfgPrompt}
                   onChange={(e) => setCfgPrompt(e.target.value)}
-                  className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 text-sm focus:bg-white"
+                  className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] p-2.5 font-mono text-xs text-[var(--cg-ink)]"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setConfigOpen(false)}
-                  className="px-3.5 py-2 rounded-lg border border-[#E6E2D8] text-xs font-semibold"
+                  className="px-3.5 py-2 rounded-lg border border-[var(--cg-border)] text-xs font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-lg bg-[#059669] text-white text-xs font-semibold"
+                  className="px-4 py-2 rounded-lg bg-[var(--cg-btn-bg)] text-[var(--cg-btn-fg)] text-xs font-semibold"
                 >
-                  Save Configuration
+                  Save Changes
                 </button>
               </div>
             </form>
@@ -399,79 +438,59 @@ export default function AgentDetailPage({
 
       {/* Add Tool Modal */}
       {addToolOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-[#141413]/45 backdrop-blur-[2px]"
-            onClick={() => setAddToolOpen(false)}
-          />
-          <div className="relative z-10 w-full max-w-md rounded-2xl bg-white border border-[#E6E2D8] p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75">
+          <div className="w-full max-w-md rounded-2xl bg-[var(--cg-surface)] border border-[var(--cg-border)] p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#141413]">Add Scoped Tool</h3>
-              <button
-                type="button"
-                onClick={() => setAddToolOpen(false)}
-                className="p-1 rounded-md text-[#5C5A54]"
-              >
+              <h3 className="text-base font-bold text-[var(--cg-ink)]">Add Scoped Tool</h3>
+              <button type="button" onClick={() => setAddToolOpen(false)} className="text-[var(--cg-secondary)]">
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <form onSubmit={handleAddTool} className="space-y-3.5">
+            <form onSubmit={handleAddTool} className="space-y-3">
               <div>
                 <label className="block text-xs font-semibold mb-1">Tool Identifier</label>
                 <input
-                  type="text"
                   required
                   value={toolName}
                   onChange={(e) => setToolName(e.target.value)}
-                  placeholder="shopify_sync_fulfillment_rates"
-                  className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 font-mono text-xs focus:bg-white focus:outline-none focus:border-[#059669]"
+                  placeholder="shopify_sync_fulfillment"
+                  className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] px-3 py-2 text-xs font-mono text-[var(--cg-ink)]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">RBAC Scope</label>
+                <label className="block text-xs font-semibold mb-1">Scope</label>
                 <select
                   value={toolScope}
                   onChange={(e) => setToolScope(e.target.value as ToolScope)}
-                  className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 text-sm"
+                  className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] px-3 py-2 text-xs text-[var(--cg-ink)]"
                 >
-                  <option value="read">read (Auto-Allowed)</option>
-                  <option value="write">write (HMAC Audited)</option>
-                  <option value="guarded">guarded (Requires HITL &gt;= $100)</option>
+                  <option value="read">read</option>
+                  <option value="write">write</option>
+                  <option value="guarded">guarded</option>
                 </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1">Primary Argument Key</label>
-                <input
-                  type="text"
-                  value={toolParamKey}
-                  onChange={(e) => setToolParamKey(e.target.value)}
-                  className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 font-mono text-xs focus:bg-white"
-                />
               </div>
               <div>
                 <label className="block text-xs font-semibold mb-1">Description</label>
                 <input
-                  type="text"
-                  required
                   value={toolDesc}
                   onChange={(e) => setToolDesc(e.target.value)}
-                  placeholder="Inspect carrier shipping rates for a SKU bundle."
-                  className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 text-sm focus:bg-white"
+                  placeholder="Synchronize tracking events"
+                  className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] px-3 py-2 text-xs text-[var(--cg-ink)]"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setAddToolOpen(false)}
-                  className="px-3.5 py-2 rounded-lg border border-[#E6E2D8] text-xs font-semibold"
+                  className="px-3.5 py-2 rounded-lg border border-[var(--cg-border)] text-xs font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-lg bg-[#141413] text-white text-xs font-semibold"
+                  className="px-4 py-2 rounded-lg bg-emerald-500 text-zinc-950 text-xs font-bold"
                 >
-                  Register Tool
+                  Add Tool
                 </button>
               </div>
             </form>

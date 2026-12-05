@@ -95,6 +95,8 @@ interface WorkspaceContextValue {
     payload: unknown;
   }) => void;
   resetWorkspace: () => void;
+  theme: 'dark' | 'light';
+  toggleTheme: () => void;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
@@ -102,11 +104,35 @@ const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot>(() => createInitialSnapshot());
   const [hydrated, setHydrated] = useState(false);
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
 
   useEffect(() => {
     const loaded = loadWorkspaceSnapshot();
     setSnapshot(loaded);
+    try {
+      const savedTheme = localStorage.getItem('cartgeist_theme');
+      const resolved = savedTheme === 'light' ? 'light' : 'dark';
+      setTheme(resolved);
+      document.documentElement.classList.remove('dark', 'light');
+      document.documentElement.classList.add(resolved);
+    } catch {
+      document.documentElement.classList.add('dark');
+    }
     setHydrated(true);
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem('cartgeist_theme', next);
+        document.documentElement.classList.remove('dark', 'light');
+        document.documentElement.classList.add(next);
+      } catch {
+        // ignore
+      }
+      return next;
+    });
   }, []);
 
   const commit = useCallback((updater: (prev: WorkspaceSnapshot) => WorkspaceSnapshot) => {
@@ -878,6 +904,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     runEvalSuite,
     recordAuditEvent,
     resetWorkspace,
+    theme,
+    toggleTheme,
   };
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;

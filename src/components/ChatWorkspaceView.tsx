@@ -4,33 +4,30 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  ArrowLeft,
   Check,
   Copy,
   ExternalLink,
-  MessageSquarePlus,
+  PanelRight,
+  Plus,
   Share2,
   ShieldAlert,
   Terminal,
   X,
 } from 'lucide-react';
-import { AppShell } from './AppShell';
-import { OperatorAvatarSvg } from './AppIcons';
-import { PromptBox } from './PromptBox';
-import { RichText } from './RichText';
-import { useWorkspace } from './WorkspaceProvider';
+import { AppShell } from '@/components/AppShell';
+import { PromptBox } from '@/components/PromptBox';
+import { RichText } from '@/components/RichText';
+import { useWorkspace } from '@/components/WorkspaceProvider';
 import type { ToolCallTrace, UploadedFileMeta } from '@/lib/types';
 import { formatRelativeTime } from '@/lib/workspace-store';
 
 export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
   const router = useRouter();
-  const {
-    snapshot,
-    sendChatTurn,
-    createEmptyThread,
-    ensureShareToken,
-  } = useWorkspace();
+  const { snapshot, sendChatTurn, createEmptyThread, ensureShareToken } = useWorkspace();
 
   const [busy, setBusy] = useState(false);
+  const [showAgentsDrawer, setShowAgentsDrawer] = useState(true);
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [shareToken, setShareToken] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -80,255 +77,236 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
     setShareModalOpen(true);
   };
 
-  const initials = snapshot.profile.name
-    .split(' ')
-    .filter(Boolean)
-    .map((p) => p[0])
-    .join('')
-    .slice(0, 2);
-
   return (
-    <AppShell
-      title={activeThread ? activeThread.title : 'Operator Chat'}
-      subtitle="Multi-turn CartGeist Supervisor workspace with real-time scoped tool traces & shareable snapshots."
-      actions={
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleNewChat}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E6E2D8] bg-white text-xs font-semibold text-[#141413] hover:border-[#059669]"
-          >
-            <MessageSquarePlus className="w-3.5 h-3.5" />
-            <span>New Thread</span>
-          </button>
-          {activeThread && (
+    <AppShell hideHeaderTitle>
+      <div className="space-y-4">
+        {/* Chat Subheader matching exact Back / New Chat / Share Chat / Show Agents bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--cg-border)]">
+          <div className="flex items-center gap-2">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-surface)] text-xs font-medium text-[var(--cg-ink)] hover:bg-[var(--cg-elevated)]"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back</span>
+            </Link>
+            <h1 className="text-sm sm:text-base font-bold text-[var(--cg-ink)] truncate max-w-md">
+              {activeThread?.title || 'Operator Chat'}
+            </h1>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {activeThread && (
+              <button
+                type="button"
+                onClick={handleOpenShare}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-surface)] text-xs font-medium text-[var(--cg-ink)] hover:bg-[var(--cg-elevated)] cursor-pointer"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>Share Chat</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={handleOpenShare}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141413] text-white text-xs font-semibold hover:bg-[#292926]"
+              onClick={() => setShowAgentsDrawer((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-surface)] text-xs font-medium text-[var(--cg-ink)] hover:bg-[var(--cg-elevated)] cursor-pointer"
             >
-              <Share2 className="w-3.5 h-3.5" />
-              <span>Share Chat</span>
+              <PanelRight className="w-3.5 h-3.5" />
+              <span>{showAgentsDrawer ? 'Hide Agents' : 'Show Agents'}</span>
             </button>
-          )}
+          </div>
         </div>
-      }
-    >
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left Thread List */}
-        <aside className="lg:col-span-3 rounded-2xl border border-[#E6E2D8] bg-white p-3 space-y-2">
-          <div className="px-2 py-1 text-[11px] font-mono uppercase tracking-wider text-[#847F75]">
-            Recent Threads ({snapshot.threads.length})
-          </div>
-          <div className="space-y-1 max-h-[540px] overflow-y-auto">
-            {snapshot.threads.map((t) => {
-              const selected = activeThread?.id === t.id;
-              return (
-                <Link
-                  key={t.id}
-                  href={`/chat/${t.id}`}
-                  className={`block p-2.5 rounded-xl border transition-colors ${
-                    selected
-                      ? 'border-[#141413] bg-[#F8F7F4]'
-                      : 'border-transparent hover:bg-[#F8F7F4] hover:border-[#E6E2D8]'
-                  }`}
-                >
-                  <div className="text-xs font-bold text-[#141413] truncate">{t.title}</div>
-                  <div className="flex items-center justify-between text-[10px] font-mono text-[#847F75] mt-1">
-                    <span>{t.messages.length} msgs</span>
-                    <span>{formatRelativeTime(t.updatedAt)}</span>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </aside>
 
-        {/* Center Message Stream + Composer */}
-        <div className="lg:col-span-6 space-y-4">
-          <div className="rounded-2xl border border-[#E6E2D8] bg-white p-4 sm:p-5 min-h-[420px] max-h-[600px] overflow-y-auto space-y-4">
-            {!activeThread || activeThread.messages.length === 0 ? (
-              <div className="py-16 text-center space-y-2">
-                <div className="text-sm font-bold text-[#141413]">
-                  Start an Orchestrated Operator Session
-                </div>
-                <p className="text-xs text-[#5C5A54] max-w-md mx-auto">
-                  Ask a direct math question (&quot;What is 2 + 2?&quot;), inspect Shopify inventory,
-                  compare Meta vs Google ROAS, or test the $100 HITL approval cap.
-                </p>
-              </div>
-            ) : (
-              activeThread.messages.map((msg) => {
-                const isUser = msg.role === 'user';
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          {/* Left Thread List */}
+          <aside className="lg:col-span-3 rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-3 space-y-2.5">
+            <button
+              type="button"
+              onClick={handleNewChat}
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--cg-border-strong)] bg-[var(--cg-bg)] px-3 py-2 text-xs font-semibold text-[var(--cg-ink)] hover:bg-[var(--cg-elevated)] cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>New Chat</span>
+            </button>
+
+            <div className="space-y-1 max-h-[540px] overflow-y-auto">
+              {snapshot.threads.map((t) => {
+                const selected = activeThread?.id === t.id;
                 return (
-                  <div
-                    key={msg.id}
-                    className={`flex items-start gap-3 ${isUser ? 'flex-row-reverse' : ''}`}
+                  <Link
+                    key={t.id}
+                    href={`/chat/${t.id}`}
+                    className={`block p-2.5 rounded-xl border transition-colors ${
+                      selected
+                        ? 'border-[var(--cg-border-strong)] bg-[var(--cg-elevated)]'
+                        : 'border-transparent hover:bg-[var(--cg-elevated)]/50'
+                    }`}
                   >
-                    <OperatorAvatarSvg
-                      initials={isUser ? initials : 'CG'}
-                      variant={isUser ? 'operator' : 'supervisor'}
-                      size={32}
-                    />
+                    <div className="text-xs font-semibold text-[var(--cg-ink)] truncate">{t.title}</div>
+                    <div className="flex items-center justify-between text-[10px] font-mono text-[var(--cg-muted)] mt-1">
+                      <span>{t.messages.length} msgs</span>
+                      <span>{formatRelativeTime(t.updatedAt)}</span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </aside>
+
+          {/* Center Messages + Bottom Prompt Composer */}
+          <div className={`${showAgentsDrawer ? 'lg:col-span-6' : 'lg:col-span-9'} space-y-4`}>
+            <div className="rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 sm:p-5 min-h-[420px] max-h-[580px] overflow-y-auto space-y-4">
+              {!activeThread || activeThread.messages.length === 0 ? (
+                <div className="py-16 text-center space-y-2">
+                  <div className="text-sm font-bold text-[var(--cg-ink)]">
+                    Start an Orchestrated Session
+                  </div>
+                  <p className="text-xs text-[var(--cg-secondary)] max-w-md mx-auto">
+                    Ask a direct question (&quot;2 + 2&quot;), inspect Shopify SKUs, or test a $185 refund HITL gate.
+                  </p>
+                </div>
+              ) : (
+                activeThread.messages.map((msg) => {
+                  const isUser = msg.role === 'user';
+                  return (
                     <div
-                      className={`max-w-[85%] rounded-2xl p-3.5 border ${
-                        isUser
-                          ? 'bg-[#141413] text-[#F8F7F4] border-[#141413]'
-                          : msg.guardrailFlag?.blocked
-                            ? 'bg-[#FEF2F2] border-[#FECACA] text-[#141413]'
-                            : 'bg-[#F8F7F4] border-[#E6E2D8] text-[#141413]'
-                      }`}
+                      key={msg.id}
+                      className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
                     >
-                      <div className="flex items-center justify-between gap-3 mb-1.5">
-                        <span
-                          className={`text-[11px] font-mono font-semibold ${
-                            isUser ? 'text-[#A7F3D0]' : 'text-[#059669]'
-                          }`}
-                        >
-                          {isUser ? snapshot.profile.name : msg.agentName || 'CartGeist Supervisor'}
+                      <div className="flex items-center gap-2 mb-1 text-[10px] font-mono uppercase tracking-wider text-[var(--cg-muted)]">
+                        <span className={isUser ? 'text-sky-400' : 'text-emerald-400'}>
+                          {isUser ? snapshot.profile.name : msg.agentName || 'ASSISTANT'}
                         </span>
-                        <span
-                          className={`text-[10px] font-mono ${
-                            isUser ? 'text-[#D1CBC0]' : 'text-[#847F75]'
-                          }`}
-                        >
-                          {formatRelativeTime(msg.createdAt)}
+                        <span>·</span>
+                        <span>{formatRelativeTime(msg.createdAt)}</span>
+                      </div>
+
+                      <div
+                        className={`max-w-[90%] rounded-2xl p-3.5 border text-sm ${
+                          isUser
+                            ? 'bg-[var(--cg-elevated)] border-[var(--cg-border-strong)] text-[var(--cg-ink)]'
+                            : msg.guardrailFlag?.blocked
+                              ? 'bg-rose-950/30 border-rose-500/40 text-rose-100'
+                              : 'bg-[var(--cg-bg)] border-[var(--cg-border)] text-[var(--cg-ink)]'
+                        }`}
+                      >
+                        {isUser ? (
+                          <p className="text-[13.5px] leading-relaxed whitespace-pre-wrap break-words">
+                            {msg.content}
+                          </p>
+                        ) : (
+                          <RichText content={msg.content} />
+                        )}
+
+                        {msg.hitlRequestId && (
+                          <div className="mt-3 pt-2.5 border-t border-[var(--cg-border)] flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-mono text-amber-400">
+                              <ShieldAlert className="w-3.5 h-3.5" />
+                              <span>Paused: {msg.hitlRequestId}</span>
+                            </span>
+                            <Link
+                              href="/guardrails"
+                              className="px-2.5 py-1 rounded-md bg-amber-500 text-zinc-950 text-[11px] font-bold"
+                            >
+                              Review HITL →
+                            </Link>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <PromptBox
+              placeholder="Type a message..."
+              onSubmitPrompt={handleSubmit}
+              busy={busy}
+              initialModel={activeThread?.model}
+            />
+          </div>
+
+          {/* Right Drawer: Agents & Tool Call HMAC Proofs */}
+          {showAgentsDrawer && (
+            <aside className="lg:col-span-3 rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <Terminal className="w-4 h-4 text-emerald-400" />
+                  <h2 className="text-xs font-bold text-[var(--cg-ink)]">Agents &amp; Tool Calls</h2>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-[var(--cg-elevated)] border border-[var(--cg-border)] text-[10px] font-mono font-semibold text-[var(--cg-ink)]">
+                  {allToolCalls.length}
+                </span>
+              </div>
+
+              {allToolCalls.length === 0 ? (
+                <div className="p-4 rounded-xl border border-dashed border-[var(--cg-border)] text-xs text-[var(--cg-secondary)] leading-relaxed">
+                  No specialist tools called yet. Math/general queries bypass tools cleanly.
+                </div>
+              ) : (
+                <div className="space-y-2.5 max-h-[560px] overflow-y-auto pr-1">
+                  {allToolCalls.map((tc) => (
+                    <div
+                      key={tc.id}
+                      className="p-3 rounded-xl border border-[var(--cg-border)] bg-[var(--cg-bg)] space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-[var(--cg-ink)] truncate">
+                          {tc.agentName}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                          {tc.status}
                         </span>
                       </div>
 
-                      {isUser ? (
-                        <p className="text-[13.5px] leading-relaxed whitespace-pre-wrap break-words">
-                          {msg.content}
-                        </p>
-                      ) : (
-                        <RichText content={msg.content} />
-                      )}
+                      <div className="flex items-center justify-between text-[11px] font-mono">
+                        <span className="text-sky-400 truncate">{tc.toolName}</span>
+                        <span className="text-[var(--cg-muted)]">
+                          {tc.scope} · {tc.latencyMs}ms
+                        </span>
+                      </div>
 
-                      {msg.attachments && msg.attachments.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 mt-2">
-                          {msg.attachments.map((att) => (
-                            <span
-                              key={att.id}
-                              className="px-2 py-0.5 rounded bg-white/15 border border-white/20 text-[10px] font-mono"
-                            >
-                              {att.name}
-                            </span>
-                          ))}
-                        </div>
-                      )}
+                      <details className="text-[11px]">
+                        <summary className="cursor-pointer font-mono text-[var(--cg-secondary)] hover:text-[var(--cg-ink)]">
+                          JSON Input / Output
+                        </summary>
+                        <pre className="mt-1.5 p-2 rounded-lg bg-[var(--cg-surface)] border border-[var(--cg-border)] text-[10px] overflow-x-auto text-[var(--cg-ink)]">
+                          {JSON.stringify({ input: tc.input, output: tc.output }, null, 2)}
+                        </pre>
+                      </details>
 
-                      {msg.hitlRequestId && (
-                        <div className="mt-2.5 pt-2 border-t border-[#E6E2D8] flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#B45309]">
-                            <ShieldAlert className="w-3.5 h-3.5" />
-                            <span>Paused: {msg.hitlRequestId}</span>
-                          </span>
-                          <Link
-                            href="/guardrails"
-                            className="px-2.5 py-1 rounded-md bg-[#D97706] text-white text-[11px] font-semibold"
-                          >
-                            Review HITL →
-                          </Link>
-                        </div>
-                      )}
+                      <div className="text-[10px] font-mono text-[var(--cg-muted)] truncate">
+                        HMAC: {tc.hmacDigest.slice(0, 18)}…
+                      </div>
                     </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-
-          <PromptBox onSubmitPrompt={handleSubmit} busy={busy} initialModel={activeThread?.model} />
-        </div>
-
-        {/* Right Side Panel: Agents & Tool Calls */}
-        <aside className="lg:col-span-3 rounded-2xl border border-[#E6E2D8] bg-white p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
-              <Terminal className="w-4 h-4 text-[#059669]" />
-              <h2 className="text-xs font-bold text-[#141413]">Agents &amp; Tool Calls</h2>
-            </div>
-            <span className="px-2 py-0.5 rounded-full bg-[#F2EFE8] text-[10px] font-mono font-semibold text-[#141413]">
-              {allToolCalls.length}
-            </span>
-          </div>
-
-          {allToolCalls.length === 0 ? (
-            <div className="p-4 rounded-xl border border-dashed border-[#E6E2D8] bg-[#F8F7F4]/60 text-xs text-[#5C5A54] leading-relaxed">
-              No specialist tool calls executed in this thread yet. Direct math &amp; general queries
-              intentionally bypass storefront tools.
-            </div>
-          ) : (
-            <div className="space-y-2.5 max-h-[560px] overflow-y-auto pr-1">
-              {allToolCalls.map((tc) => (
-                <div
-                  key={tc.id}
-                  className="p-3 rounded-xl border border-[#E6E2D8] bg-[#F8F7F4]/80 space-y-2"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[#141413] truncate">
-                      {tc.agentName}
-                    </span>
-                    <span
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold uppercase ${
-                        tc.status === 'completed'
-                          ? 'bg-[#ECFDF5] text-[#059669]'
-                          : tc.status === 'paused_hitl'
-                            ? 'bg-[#FEF3C7] text-[#B45309]'
-                            : 'bg-[#FEF2F2] text-[#C2410C]'
-                      }`}
-                    >
-                      {tc.status}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between text-[11px] font-mono">
-                    <span className="text-[#141413] font-semibold truncate">{tc.toolName}</span>
-                    <span className="text-[#847F75]">{tc.scope} · {tc.latencyMs}ms</span>
-                  </div>
-
-                  <details className="text-[11px]">
-                    <summary className="cursor-pointer font-mono text-[#5C5A54] hover:text-[#141413]">
-                      JSON Input / Output
-                    </summary>
-                    <pre className="mt-1.5 p-2 rounded-lg bg-white border border-[#E6E2D8] text-[10px] overflow-x-auto text-[#141413]">
-                      {JSON.stringify({ input: tc.input, output: tc.output }, null, 2)}
-                    </pre>
-                  </details>
-
-                  <div className="text-[10px] font-mono text-[#847F75] truncate">
-                    HMAC: {tc.hmacDigest.slice(0, 18)}…
-                  </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              )}
+            </aside>
           )}
-        </aside>
+        </div>
       </div>
 
       {/* Share Chat Modal */}
       {shareModalOpen && shareToken && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-[#141413]/45 backdrop-blur-[2px]"
-            onClick={() => setShareModalOpen(false)}
-          />
-          <div className="relative z-10 w-full max-w-md rounded-2xl bg-white border border-[#E6E2D8] p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75">
+          <div className="w-full max-w-md rounded-2xl bg-[var(--cg-surface)] border border-[var(--cg-border)] p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#141413]">Share Read-Only Thread</h3>
+              <h3 className="text-base font-bold text-[var(--cg-ink)]">Share Read-Only Thread</h3>
               <button
                 type="button"
                 onClick={() => setShareModalOpen(false)}
-                className="p-1 rounded-md text-[#5C5A54] hover:bg-[#F2EFE8]"
+                className="p-1 text-[var(--cg-secondary)] hover:text-[var(--cg-ink)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <p className="text-xs text-[#5C5A54]">
-              Anyone with this link can inspect the read-only conversation and tool call receipts.
+            <p className="text-xs text-[var(--cg-secondary)]">
+              Anyone with this link can inspect the read-only transcript and tool call HMAC receipts.
             </p>
-            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[#F8F7F4] border border-[#E6E2D8]">
-              <code className="flex-1 text-xs font-mono text-[#141413] truncate">
+            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[var(--cg-bg)] border border-[var(--cg-border)]">
+              <code className="flex-1 text-xs font-mono text-[var(--cg-ink)] truncate">
                 {`/shared/chat/${shareToken}`}
               </code>
               <button
@@ -339,7 +317,7 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
                   setCopied(true);
                   setTimeout(() => setCopied(false), 1800);
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#141413] text-white text-xs font-semibold"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--cg-btn-bg)] text-[var(--cg-btn-fg)] text-xs font-semibold cursor-pointer"
               >
                 {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copied ? 'Copied' : 'Copy'}</span>
@@ -348,7 +326,7 @@ export function ChatWorkspaceView({ activeChatId }: { activeChatId?: string }) {
             <div className="flex items-center justify-end gap-2">
               <Link
                 href={`/shared/chat/${shareToken}`}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#059669] text-white text-xs font-semibold hover:bg-[#047857]"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-500 text-zinc-950 text-xs font-bold hover:bg-emerald-400"
               >
                 <span>Open Shared View</span>
                 <ExternalLink className="w-3.5 h-3.5" />

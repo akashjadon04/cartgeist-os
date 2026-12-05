@@ -1,18 +1,16 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Activity,
   ArrowUpRight,
-  Bot,
-  CheckCircle2,
-  Circle,
+  Check,
+  ChevronDown,
   Plus,
-  ShieldAlert,
-  Sparkles,
+  RefreshCw,
   Trash2,
+  Wand2,
+  X,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { PromptBox } from '@/components/PromptBox';
@@ -20,21 +18,19 @@ import { useWorkspace } from '@/components/WorkspaceProvider';
 import { AI_SUGGESTIONS } from '@/lib/catalog';
 import type { TaskItem, UploadedFileMeta } from '@/lib/types';
 
-export default function CommandDeckPage() {
+export default function DashboardPage() {
   const router = useRouter();
-  const {
-    snapshot,
-    activeOrg,
-    sendChatTurn,
-    addTask,
-    toggleTask,
-    deleteTask,
-  } = useWorkspace();
+  const { snapshot, sendChatTurn, addTask, toggleTask, deleteTask } = useWorkspace();
 
   const [routingBusy, setRoutingBusy] = useState(false);
   const [taskFilter, setTaskFilter] = useState<'all' | 'pending' | 'completed'>('all');
-  const [newTaskTitle, setNewTaskTitle] = useState('');
-  const [newTaskPriority, setNewTaskPriority] = useState<TaskItem['priority']>('medium');
+
+  // Exact PulseOps-style Create New Task modal state
+  const [taskModalOpen, setTaskModalOpen] = useState(false);
+  const [taskTitle, setTaskTitle] = useState('');
+  const [taskDesc, setTaskDesc] = useState('');
+  const [taskPriority, setTaskPriority] = useState<TaskItem['priority']>('medium');
+  const [refreshMsg, setRefreshMsg] = useState<string | null>(null);
 
   const handleRunPrompt = async (payload: {
     prompt: string;
@@ -68,305 +64,286 @@ export default function CommandDeckPage() {
     }
   };
 
-  const handleAddTask = (e: React.FormEvent) => {
+  const handleCreateTask = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTaskTitle.trim()) return;
-    addTask(newTaskTitle.trim(), newTaskPriority, 'agent-supervisor', 'Today');
-    setNewTaskTitle('');
+    if (!taskTitle.trim()) return;
+    addTask(taskTitle.trim(), taskPriority, 'agent-supervisor', taskDesc.trim() || 'Today');
+    setTaskTitle('');
+    setTaskDesc('');
+    setTaskPriority('medium');
+    setTaskModalOpen(false);
   };
 
   const filteredTasks = snapshot.tasks.filter((t) =>
     taskFilter === 'all' ? true : t.status === taskFilter
   );
 
-  const pendingHitl = snapshot.hitlQueue.filter((h) => h.status === 'pending').length;
-  const totalToolCalls = snapshot.agents.reduce((acc, a) => acc + a.metrics.calls, 0);
-  const activeAgentsList = snapshot.agents.filter((a) => a.status === 'active' || a.status === 'scheduled');
-  const creditPct = Math.min(100, Math.round((activeOrg.usedCredits / activeOrg.totalCredits) * 100));
-
   return (
-    <AppShell
-      title="Command Deck"
-      subtitle="Orchestrate 15 scoped specialists, inspect live task queues, and route prompts through Prompt Shield + $100 HITL caps."
-      actions={
-        <Link
-          href="/guardrails"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E6E2D8] bg-white text-xs font-semibold text-[#141413] hover:border-[#059669]"
-        >
-          <ShieldAlert className="w-3.5 h-3.5 text-[#059669]" />
-          <span>Run 8-Case Evals</span>
-        </Link>
-      }
-    >
-      <div className="space-y-6">
-        {/* Top Composer: PromptBox */}
-        <section aria-label="Supervisor Prompt Composer">
+    <AppShell hideHeaderTitle>
+      <div className="max-w-5xl mx-auto pt-4 sm:pt-10 pb-10 space-y-10">
+        {refreshMsg && (
+          <div className="max-w-xs mx-auto rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-center text-xs font-medium text-emerald-400">
+            {refreshMsg}
+          </div>
+        )}
+
+        {/* Centered Hero Prompt Composer matching PulseOps Dashboard */}
+        <section className="max-w-3xl mx-auto space-y-5">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-center text-[var(--cg-ink)]">
+            What would you like to automate?
+          </h1>
           <PromptBox onSubmitPrompt={handleRunPrompt} busy={routingBusy} />
         </section>
 
-        {/* Middle Side-by-Side: AI Suggestions & Task List */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* AI Suggestions */}
-          <div className="lg:col-span-6 rounded-2xl border border-[#E6E2D8] bg-white p-5 flex flex-col">
-            <div className="flex items-center justify-between gap-2 mb-4">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[#D97706]" />
-                <h2 className="text-sm font-bold text-[#141413]">AI Suggestions</h2>
+        {/* Side-by-side AI Suggestions + Task List matching exact PulseOps cards */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Left: AI Suggestions / Workflows */}
+          <div className="lg:col-span-7 rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-[10px] font-mono uppercase tracking-widest text-[var(--cg-muted)]">
+                  AI SUGGESTIONS
+                </div>
+                <h2 className="text-lg font-bold text-[var(--cg-ink)]">Workflows</h2>
               </div>
-              <span className="text-[11px] font-mono text-[#847F75]">1-CLICK ORCHESTRATION</span>
+              <Wand2 className="w-4 h-4 text-sky-400" />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
-              {AI_SUGGESTIONS.map((sug) => (
-                <button
-                  key={sug.id}
-                  type="button"
-                  disabled={routingBusy}
-                  onClick={() => void handleSuggestionClick(sug.prompt)}
-                  className="text-left p-3.5 rounded-xl border border-[#E6E2D8] bg-[#F8F7F4]/70 hover:bg-white hover:border-[#059669] transition-all flex flex-col justify-between gap-2.5 group disabled:opacity-60"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="px-2 py-0.5 rounded-md bg-white border border-[#E6E2D8] text-[10px] font-mono font-semibold text-[#059669]">
-                        {sug.tag}
-                      </span>
-                      <ArrowUpRight className="w-3.5 h-3.5 text-[#847F75] group-hover:text-[#059669]" />
-                    </div>
-                    <div className="text-[13px] font-bold text-[#141413] leading-snug">
-                      {sug.title}
-                    </div>
-                  </div>
-                  <p className="text-xs text-[#5C5A54] line-clamp-2 leading-relaxed">
-                    {sug.prompt}
-                  </p>
-                </button>
-              ))}
-            </div>
+            {snapshot.tasks.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-[var(--cg-border)] p-10 text-center space-y-2">
+                <div className="w-9 h-9 mx-auto rounded-lg border border-sky-500/30 bg-sky-500/10 flex items-center justify-center">
+                  <Wand2 className="w-4 h-4 text-sky-400" />
+                </div>
+                <div className="text-sm font-semibold text-[var(--cg-ink)]">
+                  Ready to generate smarter next steps?
+                </div>
+                <p className="text-xs text-[var(--cg-secondary)] max-w-xs mx-auto">
+                  Create a To Do Task first and CartGeist Supervisor generates tailored specialist workflows.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--cg-muted)] border-b border-[var(--cg-border)] pb-2">
+                  CURRENT GOAL: {snapshot.tasks[0]?.title}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {AI_SUGGESTIONS.map((sug) => (
+                    <button
+                      key={sug.id}
+                      type="button"
+                      disabled={routingBusy}
+                      onClick={() => void handleSuggestionClick(sug.prompt)}
+                      className="text-left rounded-xl border border-[var(--cg-border)] bg-[var(--cg-bg)] hover:border-sky-500/60 p-3.5 transition-all flex flex-col justify-between gap-2.5 group cursor-pointer disabled:opacity-50"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-mono uppercase text-[var(--cg-secondary)]">
+                          {sug.tag}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded text-[9.5px] font-mono uppercase border border-amber-500/30 bg-amber-500/10 text-amber-400">
+                          HIGH
+                        </span>
+                      </div>
+                      <div className="text-xs font-bold text-[var(--cg-ink)] leading-snug flex items-start justify-between gap-1.5">
+                        <span>{sug.title}</span>
+                        <ArrowUpRight className="w-3.5 h-3.5 shrink-0 text-[var(--cg-muted)] group-hover:text-sky-400" />
+                      </div>
+                      <p className="text-[11px] text-[var(--cg-secondary)] line-clamp-2">
+                        {sug.prompt}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Task List */}
-          <div className="lg:col-span-6 rounded-2xl border border-[#E6E2D8] bg-white p-5 flex flex-col">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <h2 className="text-sm font-bold text-[#141413]">Operator Task List</h2>
-              <div className="inline-flex rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] p-0.5">
-                {(['all', 'pending', 'completed'] as const).map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    onClick={() => setTaskFilter(tab)}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold capitalize transition-colors ${
-                      taskFilter === tab
-                        ? 'bg-white text-[#141413] shadow-xs'
-                        : 'text-[#5C5A54] hover:text-[#141413]'
-                    }`}
-                  >
-                    {tab}
-                  </button>
-                ))}
+          {/* Right: Task List matching exact layout */}
+          <div className="lg:col-span-5 rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 space-y-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold text-[var(--cg-ink)]">Task List</h2>
+                <p className="text-xs text-[var(--cg-secondary)]">Track your progress</p>
               </div>
+              <button
+                type="button"
+                aria-label="Refresh Tasks"
+                onClick={() => {
+                  setRefreshMsg('Tasks refreshed');
+                  setTimeout(() => setRefreshMsg(null), 1800);
+                }}
+                className="p-1.5 rounded-lg text-[var(--cg-secondary)] hover:text-[var(--cg-ink)] hover:bg-[var(--cg-elevated)] cursor-pointer"
+              >
+                <RefreshCw className="w-4 h-4" />
+              </button>
             </div>
 
-            <form onSubmit={handleAddTask} className="flex items-center gap-2 mb-3">
-              <input
-                type="text"
-                value={newTaskTitle}
-                onChange={(e) => setNewTaskTitle(e.target.value)}
-                placeholder="Add commerce or ops task..."
-                className="flex-1 min-w-0 rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-1.5 text-xs text-[#141413] focus:outline-none focus:border-[#059669] focus:bg-white"
-              />
-              <select
-                aria-label="Task Priority"
-                value={newTaskPriority}
-                onChange={(e) => setNewTaskPriority(e.target.value as TaskItem['priority'])}
-                className="rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-2 py-1.5 text-xs text-[#141413]"
-              >
-                <option value="high">High</option>
-                <option value="medium">Medium</option>
-                <option value="low">Low</option>
-              </select>
+            <div className="flex items-center justify-between gap-2">
+              <div className="relative">
+                <select
+                  aria-label="Filter Tasks"
+                  value={taskFilter}
+                  onChange={(e) => setTaskFilter(e.target.value as typeof taskFilter)}
+                  className="appearance-none rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] px-3 py-1.5 pr-8 text-xs font-medium text-[var(--cg-ink)] cursor-pointer"
+                >
+                  <option value="all">All Tasks</option>
+                  <option value="pending">Pending</option>
+                  <option value="completed">Completed</option>
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-[var(--cg-muted)] pointer-events-none absolute right-2.5 top-2" />
+              </div>
+
               <button
-                type="submit"
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#141413] text-white text-xs font-semibold hover:bg-[#292926]"
+                type="button"
+                onClick={() => setTaskModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1d2d44] hover:bg-[#243957] text-sky-200 border border-sky-500/25 text-xs font-semibold cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Add</span>
+                <span>Add new task</span>
               </button>
-            </form>
+            </div>
 
-            <div className="space-y-2 flex-1 max-h-60 overflow-y-auto pr-1">
-              {filteredTasks.length === 0 ? (
-                <div className="text-xs text-[#847F75] py-8 text-center">
-                  No tasks match this filter.
-                </div>
-              ) : (
-                filteredTasks.map((task) => (
-                  <div
-                    key={task.id}
-                    className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl border border-[#E6E2D8] bg-[#F8F7F4]/50"
+            <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-0.5">
+              {filteredTasks.map((task) => (
+                <div
+                  key={task.id}
+                  className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-bg)] p-3 flex items-start justify-between gap-2.5"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleTask(task.id)}
+                    className="flex items-start gap-2.5 text-left min-w-0 flex-1 cursor-pointer"
                   >
-                    <button
-                      type="button"
-                      onClick={() => toggleTask(task.id)}
-                      className="flex items-start gap-2.5 text-left min-w-0 flex-1"
+                    <span
+                      className={`mt-0.5 w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                        task.status === 'completed'
+                          ? 'border-emerald-500 bg-emerald-500 text-zinc-950'
+                          : 'border-[var(--cg-border-strong)]'
+                      }`}
                     >
-                      {task.status === 'completed' ? (
-                        <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
-                      ) : (
-                        <Circle className="w-4 h-4 text-[#847F75] shrink-0 mt-0.5" />
-                      )}
-                      <div className="min-w-0">
-                        <div
-                          className={`text-xs font-medium truncate ${
-                            task.status === 'completed'
-                              ? 'line-through text-[#847F75]'
-                              : 'text-[#141413]'
-                          }`}
-                        >
-                          {task.title}
-                        </div>
-                        <div className="flex items-center gap-2 mt-0.5 text-[10px] font-mono text-[#847F75]">
-                          <span
-                            className={`uppercase font-semibold ${
-                              task.priority === 'high'
-                                ? 'text-[#C2410C]'
-                                : task.priority === 'medium'
-                                  ? 'text-[#D97706]'
-                                  : 'text-[#059669]'
-                            }`}
-                          >
-                            {task.priority}
-                          </span>
-                          <span>·</span>
-                          <span>{task.dueLabel}</span>
-                        </div>
+                      {task.status === 'completed' && <Check className="w-2.5 h-2.5" strokeWidth={3} />}
+                    </span>
+                    <div className="min-w-0">
+                      <div
+                        className={`text-xs font-semibold leading-snug ${
+                          task.status === 'completed'
+                            ? 'line-through text-[var(--cg-muted)]'
+                            : 'text-[var(--cg-ink)]'
+                        }`}
+                      >
+                        {task.title}
                       </div>
-                    </button>
+                      <div className="mt-1 flex items-center gap-2 text-[10px] font-mono text-[var(--cg-muted)]">
+                        <span>{task.dueLabel}</span>
+                      </div>
+                    </div>
+                  </button>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-mono ${
+                        task.priority === 'high'
+                          ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                          : task.priority === 'medium'
+                            ? 'bg-sky-500/15 text-sky-400 border border-sky-500/30'
+                            : 'bg-zinc-800 text-zinc-400'
+                      }`}
+                    >
+                      {task.priority}
+                    </span>
                     <button
                       type="button"
                       aria-label={`Delete task ${task.title}`}
                       onClick={() => deleteTask(task.id)}
-                      className="p-1 rounded text-[#847F75] hover:text-[#C2410C]"
+                      className="p-1 text-[var(--cg-muted)] hover:text-rose-400 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
-                ))
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* Bottom Section: Active Agents & Performance Metrics */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Active Agents Strip */}
-          <div className="lg:col-span-7 rounded-2xl border border-[#E6E2D8] bg-white p-5">
-            <div className="flex items-center justify-between gap-2 mb-4">
-              <div className="flex items-center gap-2">
-                <Bot className="w-4 h-4 text-[#059669]" />
-                <h2 className="text-sm font-bold text-[#141413]">
-                  Active Specialists ({activeAgentsList.length} / {snapshot.agents.length})
-                </h2>
-              </div>
-              <Link
-                href="/agents_and_tools"
-                className="text-xs font-semibold text-[#059669] hover:underline"
-              >
-                Open Roster &amp; Graph →
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {activeAgentsList.slice(0, 6).map((agent) => (
-                <Link
-                  key={agent.id}
-                  href={`/agents_and_tools/${agent.id}`}
-                  className="p-3 rounded-xl border border-[#E6E2D8] bg-[#F8F7F4]/60 hover:bg-white hover:border-[#059669] transition-colors flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-[#141413] truncate">{agent.name}</div>
-                    <div className="text-[11px] text-[#5C5A54] truncate">{agent.role}</div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]">
-                      {agent.tools.length} tools
-                    </span>
-                    <div className="text-[10px] font-mono text-[#847F75] mt-1">
-                      {agent.metrics.avgLatencyMs}ms avg
-                    </div>
-                  </div>
-                </Link>
+                </div>
               ))}
-            </div>
-          </div>
-
-          {/* Performance Metrics */}
-          <div className="lg:col-span-5 rounded-2xl border border-[#E6E2D8] bg-white p-5 flex flex-col justify-between gap-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Activity className="w-4 h-4 text-[#141413]" />
-                <h2 className="text-sm font-bold text-[#141413]">Performance Metrics</h2>
-              </div>
-              <Link href="/analytics" className="text-xs font-semibold text-[#059669] hover:underline">
-                Full Telemetry →
-              </Link>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="p-3 rounded-xl border border-[#E6E2D8] bg-[#F8F7F4]/70">
-                <div className="text-[11px] font-mono text-[#847F75]">SCOPED TOOL CALLS</div>
-                <div className="text-xl font-bold text-[#141413] mt-1">
-                  {totalToolCalls.toLocaleString()}
-                </div>
-                <div className="text-[11px] text-[#059669] font-medium mt-0.5">
-                  99.3% success rate
-                </div>
-              </div>
-              <div className="p-3 rounded-xl border border-[#E6E2D8] bg-[#F8F7F4]/70">
-                <div className="text-[11px] font-mono text-[#847F75]">HITL APPROVAL GATE</div>
-                <div className="text-xl font-bold text-[#141413] mt-1">{pendingHitl} Pending</div>
-                <div className="text-[11px] text-[#D97706] font-medium mt-0.5">
-                  $100 autonomous cap
-                </div>
-              </div>
-              <div className="p-3 rounded-xl border border-[#E6E2D8] bg-[#F8F7F4]/70">
-                <div className="text-[11px] font-mono text-[#847F75]">ACTIVE WORKFLOWS</div>
-                <div className="text-xl font-bold text-[#141413] mt-1">
-                  {snapshot.workflows.filter((w) => w.active).length} / {snapshot.workflows.length}
-                </div>
-                <div className="text-[11px] text-[#5C5A54] mt-0.5">
-                  {snapshot.executions.length} signed runs
-                </div>
-              </div>
-              <div className="p-3 rounded-xl border border-[#E6E2D8] bg-[#F8F7F4]/70">
-                <div className="text-[11px] font-mono text-[#847F75]">HMAC AUDIT LEDGER</div>
-                <div className="text-xl font-bold text-[#141413] mt-1">
-                  {snapshot.auditLedger.length} Receipts
-                </div>
-                <div className="text-[11px] text-[#059669] font-medium mt-0.5">
-                  SHA-256 chain intact
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-1">
-              <div className="flex items-center justify-between text-xs mb-1.5">
-                <span className="font-medium text-[#5C5A54]">
-                  {activeOrg.name} Credit Allocation
-                </span>
-                <span className="font-mono font-semibold text-[#141413]">
-                  {activeOrg.usedCredits.toLocaleString()} / {activeOrg.totalCredits.toLocaleString()} ({creditPct}%)
-                </span>
-              </div>
-              <div className="h-2 rounded-full bg-[#F2EFE8] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-[#059669]"
-                  style={{ width: `${creditPct}%` }}
-                />
-              </div>
             </div>
           </div>
         </section>
       </div>
+
+      {/* Create New Task Modal (matches PulseOps screenshot) */}
+      {taskModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="text-base font-bold text-[var(--cg-ink)]">Create New Task</h3>
+                <p className="text-xs text-[var(--cg-secondary)] mt-0.5">
+                  Add a new task to your to-do list. Fill in the details below.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTaskModalOpen(false)}
+                className="text-[var(--cg-secondary)] hover:text-[var(--cg-ink)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateTask} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-[var(--cg-ink)] mb-1">Title</label>
+                <input
+                  required
+                  value={taskTitle}
+                  onChange={(e) => setTaskTitle(e.target.value)}
+                  placeholder="Enter task title..."
+                  className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] px-3 py-2 text-sm text-[var(--cg-ink)] focus:outline-none focus:border-[var(--cg-border-strong)]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--cg-ink)] mb-1">
+                  Description <span className="text-[var(--cg-muted)] font-normal">(optional)</span>
+                </label>
+                <input
+                  value={taskDesc}
+                  onChange={(e) => setTaskDesc(e.target.value)}
+                  placeholder="Enter task description... (optional)"
+                  className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] px-3 py-2 text-sm text-[var(--cg-ink)] focus:outline-none focus:border-[var(--cg-border-strong)]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[var(--cg-ink)] mb-1">
+                  Priority
+                </label>
+                <select
+                  value={taskPriority}
+                  onChange={(e) => setTaskPriority(e.target.value as TaskItem['priority'])}
+                  className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-bg)] px-3 py-2 text-sm text-[var(--cg-ink)]"
+                >
+                  <option value="high">High</option>
+                  <option value="medium">Medium</option>
+                  <option value="low">Low</option>
+                </select>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-[var(--cg-border)]">
+                <button
+                  type="button"
+                  onClick={() => setTaskModalOpen(false)}
+                  className="px-3.5 py-2 rounded-lg border border-[var(--cg-border)] text-xs font-semibold text-[var(--cg-secondary)]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-[#2f4562] hover:bg-[#3a5476] text-sky-100 text-xs font-semibold cursor-pointer"
+                >
+                  Create Task
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }

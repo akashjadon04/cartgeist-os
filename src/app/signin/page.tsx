@@ -1,10 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Lock, ShieldCheck, Sparkles } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { CartGeistLogoMark } from '@/components/AppIcons';
 import { useWorkspace } from '@/components/WorkspaceProvider';
 
@@ -13,6 +12,7 @@ export default function SignInPage() {
   const { signInSandbox } = useWorkspace();
   const [email, setEmail] = useState('akash@akashworks.online');
   const [password, setPassword] = useState('operator-sandbox-2026');
+  const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const handleSandbox = async () => {
@@ -29,126 +29,135 @@ export default function SignInPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F7F4] text-[#141413] flex flex-col justify-between p-4 sm:p-8">
-      <header className="max-w-6xl w-full mx-auto flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2.5">
-          <CartGeistLogoMark size={30} />
+    <div className="min-h-screen bg-[#f4f4f5] dark:bg-[#09090b] flex flex-col items-center justify-center p-4 sm:p-8">
+      <div className="w-full max-w-[920px] rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-800 shadow-2xl grid grid-cols-1 md:grid-cols-2 bg-white">
+        {/* Left Clean Light Card matching exact Sign In layout */}
+        <div className="p-8 sm:p-10 bg-white text-zinc-900 flex flex-col justify-center space-y-5">
+          <Link href="/" className="inline-flex items-center gap-2.5 w-fit">
+            <CartGeistLogoMark size={28} />
+            <span className="text-lg font-bold tracking-tight text-zinc-950">CartGeist OS</span>
+          </Link>
+
           <div>
-            <div className="text-sm font-bold tracking-tight">CartGeist OS</div>
-            <div className="text-[11px] font-mono text-[#847F75]">AUTONOMOUS COMMERCE CONTROL PLANE</div>
+            <h1 className="text-2xl font-bold tracking-tight text-zinc-950">Welcome Back</h1>
+            <p className="text-xs text-zinc-500 mt-1">
+              Sign in to continue to Akash Jadon&apos;s CartGeist Operator Console
+            </p>
           </div>
-        </Link>
-        <Link
-          href="/signup"
-          className="px-3.5 py-2 rounded-lg border border-[#E6E2D8] bg-white text-xs font-semibold hover:border-[#141413] transition-colors"
-        >
-          Create Operator Workspace
-        </Link>
-      </header>
 
-      <main className="max-w-6xl w-full mx-auto my-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-        {/* Left: Editorial Hero Graphic (Zero overlapping text!) */}
-        <div className="lg:col-span-7 space-y-5">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-xs font-mono text-[#059669]">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>15 SPECIALISTS · SCOPED MCP · $100 HITL GATE</span>
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#141413] leading-tight">
-            Deterministic Multi-Agent Operations for Modern D2C Teams.
-          </h1>
-          <p className="text-sm sm:text-base text-[#5C5A54] leading-relaxed max-w-xl">
-            Orchestrate Shopify, HubSpot, Meta &amp; Google Ads, Zendesk, SEO, and n8n pipelines
-            with cryptographic SHA-256 HMAC receipts and human-in-the-loop spend gates.
-          </p>
-          <div className="rounded-2xl border border-[#E6E2D8] bg-[#111312] p-2 shadow-sm overflow-hidden">
-            <Image
-              src="/svg/hero.svg"
-              alt="CartGeist OS Architecture Diagram"
-              width={1120}
-              height={410}
-              className="w-full h-auto block rounded-xl"
-              priority
-            />
-          </div>
-        </div>
-
-        {/* Right: Clean Geometric Sign-In Card */}
-        <div className="lg:col-span-5">
-          <div className="rounded-2xl border border-[#E6E2D8] bg-white p-6 sm:p-8 shadow-sm space-y-6">
-            <div>
-              <h2 className="text-xl font-bold text-[#141413]">Operator Sign In</h2>
-              <p className="text-xs text-[#5C5A54] mt-1">
-                Launch directly into the pre-seeded Akash Commerce Ops sandbox or sign in with sandbox credentials.
-              </p>
-            </div>
-
+          <div className="space-y-1.5">
             <button
               type="button"
               disabled={busy}
               onClick={handleSandbox}
-              className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#059669] text-white text-sm font-semibold hover:bg-[#047857] transition-colors disabled:opacity-60"
+              className="w-full rounded-lg bg-[#2e8555] hover:bg-[#256f46] px-4 py-2.5 text-sm font-semibold text-white transition-colors disabled:opacity-60 cursor-pointer"
             >
-              <Sparkles className="w-4 h-4" />
-              <span>Launch Operator Sandbox (Akash Jadon)</span>
-              <ArrowRight className="w-4 h-4" />
+              Launch Operator Sandbox (Akash Jadon)
             </button>
+            <p className="text-center text-[11px] text-zinc-500">
+              Single-operator interactive workspace · No API key required
+            </p>
+          </div>
 
-            <div className="relative flex items-center py-1">
-              <div className="flex-grow border-t border-[#E6E2D8]" />
-              <span className="px-3 text-[11px] font-mono uppercase text-[#847F75]">or credentials</span>
-              <div className="flex-grow border-t border-[#E6E2D8]" />
+          <form onSubmit={handleSubmit} className="space-y-3.5">
+            <div>
+              <label className="block text-xs font-semibold text-zinc-800 mb-1">Email</label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="akash@akashworks.online"
+                className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-sm text-zinc-900 focus:outline-none focus:border-zinc-900"
+              />
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-[#141413] mb-1.5">
-                  Operator Email
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3.5 py-2.5 text-sm text-[#141413] focus:outline-none focus:border-[#059669] focus:bg-white"
-                />
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs font-semibold text-zinc-800">Password</label>
+                <button
+                  type="button"
+                  onClick={() => setPassword('operator-sandbox-2026')}
+                  className="text-[11px] text-zinc-500 hover:text-zinc-900 cursor-pointer"
+                >
+                  Use Sandbox Key
+                </button>
               </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#141413] mb-1.5">
-                  Sandbox Passphrase
-                </label>
+              <div className="relative">
                 <input
-                  type="password"
+                  type={showPw ? 'text' : 'password'}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3.5 py-2.5 text-sm text-[#141413] focus:outline-none focus:border-[#059669] focus:bg-white"
+                  className="w-full rounded-lg border border-zinc-200 bg-zinc-50 px-3.5 py-2 pr-10 text-sm text-zinc-900 focus:outline-none focus:border-zinc-900"
                 />
+                <button
+                  type="button"
+                  aria-label={showPw ? 'Hide password' : 'Show password'}
+                  onClick={() => setShowPw((v) => !v)}
+                  className="absolute right-2.5 top-2.5 text-zinc-500 hover:text-zinc-900 cursor-pointer"
+                >
+                  {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
+            </div>
 
-              <button
-                type="submit"
-                disabled={busy}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#141413] text-white text-sm font-semibold hover:bg-[#292926] transition-colors"
-              >
-                <Lock className="w-3.5 h-3.5" />
-                <span>Sign In to Control Plane</span>
-              </button>
-            </form>
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full rounded-lg bg-zinc-950 hover:bg-zinc-800 px-4 py-2.5 text-sm font-semibold text-white transition-colors cursor-pointer"
+            >
+              Sign In
+            </button>
+          </form>
 
-            <div className="text-xs text-[#5C5A54] text-center">
-              Need a fresh tenant?{' '}
-              <Link href="/signup" className="font-semibold text-[#059669] hover:underline">
-                Register Operator Account
-              </Link>
+          <p className="text-center text-xs text-zinc-500">
+            Don&apos;t have an account?{' '}
+            <Link href="/signup" className="font-semibold text-zinc-900 hover:underline">
+              Sign up
+            </Link>
+          </p>
+        </div>
+
+        {/* Right Deep Obsidian-Emerald Showcase Card */}
+        <div className="relative hidden md:flex items-center justify-center p-8 bg-gradient-to-br from-[#07111e] via-[#0a1929] to-[#0a2e22] overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 opacity-20"
+            style={{
+              backgroundImage:
+                'linear-gradient(to right, rgba(255,255,255,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.08) 1px, transparent 1px)',
+              backgroundSize: '42px 42px',
+            }}
+          />
+          <div className="relative z-10 w-full max-w-[330px] rounded-2xl border border-white/10 bg-[#0b1623]/85 backdrop-blur-sm p-6 shadow-2xl space-y-5">
+            <div>
+              <div className="text-xl font-bold text-white tracking-tight">CartGeist OS</div>
+              <div className="text-xs text-zinc-400 mt-1">
+                Autonomous Commerce &amp; Scoped MCP Agent Platform
+              </div>
+            </div>
+
+            <svg viewBox="0 0 260 110" className="w-full h-24" fill="none" aria-hidden="true">
+              <path
+                d="M6 62 H66 L88 18 L122 96 L152 46 H244"
+                stroke="#38bdf8"
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <circle cx="244" cy="46" r="7" fill="#34d399" />
+            </svg>
+
+            <div className="text-[11px] font-mono text-emerald-400">
+              Architected by Akash Jadon · akashworks.online
             </div>
           </div>
         </div>
-      </main>
+      </div>
 
-      <footer className="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#847F75]">
-        <span>MIT License · Copyright (c) 2026 Akash Jadon</span>
-        <span>https://akashworks.online</span>
+      <footer className="mt-5 text-[11px] font-mono text-zinc-500">
+        MIT License · Copyright (c) 2026 Akash Jadon · https://akashworks.online
       </footer>
     </div>
   );

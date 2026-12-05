@@ -19,57 +19,66 @@ import { formatRelativeTime } from '@/lib/workspace-store';
 
 export default function AssetsPage() {
   const { snapshot, activeOrg, addAsset, deleteAsset } = useWorkspace();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const [query, setQuery] = useState('');
   const [kindFilter, setKindFilter] = useState<'all' | AssetItem['kind']>('all');
-  const [selectedId, setSelectedId] = useState<string>(snapshot.assets[0]?.id ?? '');
-
+  const [selectedId, setSelectedId] = useState<string | null>(snapshot.assets[0]?.id ?? null);
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [newKind, setNewKind] = useState<AssetItem['kind']>('sop');
   const [newFormat, setNewFormat] = useState<AssetItem['format']>('md');
   const [newTags, setNewTags] = useState('commerce, sop');
   const [newContent, setNewContent] = useState('');
-  const fileRef = useRef<HTMLInputElement>(null);
 
   const visibleAssets = useMemo(() => {
+    const q = query.trim().toLowerCase();
     return snapshot.assets.filter((asset) => {
-      const kindOk = kindFilter === 'all' ? true : asset.kind === kindFilter;
-      const q = query.trim().toLowerCase();
-      const qOk =
-        !q ||
+      if (kindFilter !== 'all' && asset.kind !== kindFilter) return false;
+      if (!q) return true;
+      const tags = Array.isArray(asset.tags) ? asset.tags : [];
+      return (
         asset.name.toLowerCase().includes(q) ||
-        asset.tags.some((t) => t.toLowerCase().includes(q));
-      return kindOk && qOk;
+        tags.some((t) => t.toLowerCase().includes(q)) ||
+        asset.content.toLowerCase().includes(q)
+      );
     });
-  }, [kindFilter, query, snapshot.assets]);
+  }, [snapshot.assets, kindFilter, query]);
 
-  const selectedAsset =
-    snapshot.assets.find((a) => a.id === selectedId) ?? visibleAssets[0] ?? null;
+  const selectedAsset = useMemo(() => {
+    if (!visibleAssets.length) return null;
+    return visibleAssets.find((a) => a.id === selectedId) ?? visibleAssets[0];
+  }, [visibleAssets, selectedId]);
 
-  const handleUploadLocal = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleUploadLocal = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const text = await file.text();
-    const ext = file.name.split('.').pop()?.toLowerCase();
-    const format: AssetItem['format'] = ext === 'json' ? 'json' : ext === 'csv' ? 'csv' : 'md';
-    const created = addAsset({
-      name: file.name,
-      kind: format === 'csv' ? 'catalog' : format === 'json' ? 'dataset' : 'sop',
-      format,
-      tags: ['uploaded', format],
-      content: text,
-      orgId: activeOrg.id,
-    });
-    setSelectedId(created.id);
-    if (fileRef.current) fileRef.current.value = '';
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = typeof reader.result === 'string' ? reader.result : '';
+      const ext = file.name.split('.').pop()?.toLowerCase();
+      const format: AssetItem['format'] =
+        ext === 'csv' ? 'csv' : ext === 'json' ? 'json' : 'md';
+      const created = addAsset({
+        orgId: activeOrg.id,
+        name: file.name,
+        kind: format === 'csv' ? 'dataset' : format === 'json' ? 'catalog' : 'sop',
+        format,
+        tags: ['uploaded', format],
+        content: text || `# Uploaded file ${file.name}\n`,
+      });
+      setSelectedId(created.id);
+    };
+    reader.readAsText(file);
+    e.target.value = '';
   };
 
   const handleCreateAsset = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim() || !newContent.trim()) return;
-    const filename = newName.includes('.') ? newName.trim() : `${newName.trim()}.${newFormat}`;
     const created = addAsset({
-      name: filename,
+      orgId: activeOrg.id,
+      name: newName.trim(),
       kind: newKind,
       format: newFormat,
       tags: newTags
@@ -77,7 +86,6 @@ export default function AssetsPage() {
         .map((t) => t.trim())
         .filter(Boolean),
       content: newContent,
-      orgId: activeOrg.id,
     });
     setSelectedId(created.id);
     setNewName('');
@@ -86,29 +94,23 @@ export default function AssetsPage() {
   };
 
   const handleDownload = (asset: AssetItem) => {
-    const mime =
-      asset.format === 'json'
-        ? 'application/json'
-        : asset.format === 'csv'
-          ? 'text/csv'
-          : 'text/markdown';
-    const blob = new Blob([asset.content], { type: mime });
+    const blob = new Blob([asset.content], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = asset.name;
+    a.download = asset.name.endsWith(`.${asset.format}`) ? asset.name : `${asset.name}.${asset.format}`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
   return (
     <AppShell
-      title="Asset & SOP Vault"
-      subtitle="Upload, inspect, and export markdown SOPs, SKU margin CSVs, and agent routing JSON schemas."
+      title="Assets"
+      subtitle="Versioned SOP documents, catalog CSVs, prompt specs, and audit datasets synced across agent tools."
       actions={
         <div className="flex items-center gap-2">
           <input
-            ref={fileRef}
+            ref={fileInputRef}
             type="file"
             accept=".md,.txt,.json,.csv"
             onChange={handleUploadLocal}
@@ -116,8 +118,8 @@ export default function AssetsPage() {
           />
           <button
             type="button"
-            onClick={() => fileRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E6E2D8] bg-white text-xs font-semibold text-[#141413] hover:border-[#059669]"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-surface)] text-xs font-semibold text-[var(--cg-ink)] hover:border-[var(--cg-border-strong)] cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
             <span>Upload File</span>
@@ -125,7 +127,7 @@ export default function AssetsPage() {
           <button
             type="button"
             onClick={() => setCreateOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141413] text-white text-xs font-semibold hover:bg-[#292926]"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--cg-btn-bg)] text-[var(--cg-btn-fg)] text-xs font-semibold hover:opacity-90 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Create Asset</span>
@@ -135,23 +137,23 @@ export default function AssetsPage() {
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left List */}
-        <div className="lg:col-span-5 rounded-2xl border border-[#E6E2D8] bg-white p-4 space-y-3">
+        <div className="lg:col-span-5 rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-4 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative flex-1 min-w-[160px]">
-              <Search className="w-3.5 h-3.5 text-[#847F75] absolute left-3 top-2.5" />
+              <Search className="w-3.5 h-3.5 text-[var(--cg-muted)] absolute left-3 top-2.5" />
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search SOPs, CSVs, tags..."
-                className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] text-xs focus:bg-white focus:outline-none focus:border-[#059669]"
+                className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] text-xs text-[var(--cg-ink)] focus:outline-none focus:border-emerald-500"
               />
             </div>
             <select
               aria-label="Asset Kind Filter"
               value={kindFilter}
               onChange={(e) => setKindFilter(e.target.value as 'all' | AssetItem['kind'])}
-              className="rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-2.5 py-1.5 text-xs font-semibold"
+              className="rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] px-2.5 py-1.5 text-xs font-medium text-[var(--cg-ink)]"
             >
               <option value="all">All Types</option>
               <option value="sop">SOPs</option>
@@ -163,7 +165,9 @@ export default function AssetsPage() {
 
           <div className="space-y-2 max-h-[540px] overflow-y-auto">
             {visibleAssets.length === 0 ? (
-              <div className="py-10 text-center text-xs text-[#847F75]">No matching assets found.</div>
+              <div className="py-10 text-center text-xs text-[var(--cg-muted)]">
+                No matching assets found.
+              </div>
             ) : (
               visibleAssets.map((asset) => {
                 const selected = selectedAsset?.id === asset.id;
@@ -184,24 +188,24 @@ export default function AssetsPage() {
                     }}
                     className={`p-3 rounded-xl border cursor-pointer transition-colors ${
                       selected
-                        ? 'border-[#059669] bg-[#ECFDF5]/40'
-                        : 'border-[#E6E2D8] bg-[#F8F7F4]/50 hover:bg-white'
+                        ? 'border-emerald-500/60 bg-emerald-500/10'
+                        : 'border-[var(--cg-border)] bg-[var(--cg-elevated)]/60 hover:bg-[var(--cg-elevated)]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <Icon className="w-4 h-4 text-[#059669] shrink-0" />
+                        <Icon className="w-4 h-4 text-emerald-400 shrink-0" />
                         <div className="min-w-0">
-                          <div className="text-xs font-bold text-[#141413] truncate">
+                          <div className="text-xs font-semibold text-[var(--cg-ink)] truncate">
                             {asset.name}
                           </div>
-                          <div className="text-[10px] font-mono text-[#847F75]">
+                          <div className="text-[10px] font-mono text-[var(--cg-muted)]">
                             {asset.kind.toUpperCase()} · {asset.sizeBytes} bytes ·{' '}
                             {formatRelativeTime(asset.updatedAt)}
                           </div>
                         </div>
                       </div>
-                      <span className="px-1.5 py-0.5 rounded bg-white border border-[#E6E2D8] text-[10px] font-mono uppercase">
+                      <span className="px-1.5 py-0.5 rounded bg-[var(--cg-surface)] border border-[var(--cg-border)] text-[10px] font-mono uppercase text-[var(--cg-secondary)]">
                         .{asset.format}
                       </span>
                     </div>
@@ -213,21 +217,21 @@ export default function AssetsPage() {
         </div>
 
         {/* Right Preview Pane */}
-        <div className="lg:col-span-7 rounded-2xl border border-[#E6E2D8] bg-white p-5 space-y-4">
+        <div className="lg:col-span-7 rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 space-y-4">
           {!selectedAsset ? (
-            <div className="py-16 text-center text-xs text-[#847F75]">
+            <div className="py-16 text-center text-xs text-[var(--cg-muted)]">
               Select an asset from the vault to inspect or download.
             </div>
           ) : (
             <>
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E6E2D8] pb-3">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--cg-border)] pb-3">
                 <div>
-                  <h2 className="text-base font-bold text-[#141413]">{selectedAsset.name}</h2>
-                  <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                    {selectedAsset.tags.map((tag) => (
+                  <h2 className="text-base font-semibold text-[var(--cg-ink)]">{selectedAsset.name}</h2>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                    {(Array.isArray(selectedAsset.tags) ? selectedAsset.tags : []).map((tag) => (
                       <span
                         key={tag}
-                        className="px-2 py-0.5 rounded-full bg-[#F2EFE8] text-[10px] font-mono text-[#5C5A54]"
+                        className="px-2 py-0.5 rounded-full bg-[var(--cg-elevated)] border border-[var(--cg-border)] text-[10px] font-mono text-[var(--cg-secondary)]"
                       >
                         #{tag}
                       </span>
@@ -238,7 +242,7 @@ export default function AssetsPage() {
                   <button
                     type="button"
                     onClick={() => handleDownload(selectedAsset)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#059669] text-white text-xs font-semibold hover:bg-[#047857]"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--cg-btn-bg)] text-[var(--cg-btn-fg)] text-xs font-semibold hover:opacity-90 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Download .{selectedAsset.format}</span>
@@ -246,7 +250,7 @@ export default function AssetsPage() {
                   <button
                     type="button"
                     onClick={() => deleteAsset(selectedAsset.id)}
-                    className="p-2 rounded-lg border border-[#E6E2D8] text-[#C2410C] hover:bg-[#FEF2F2]"
+                    className="p-2 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 cursor-pointer"
                     title="Delete Asset"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -254,7 +258,7 @@ export default function AssetsPage() {
                 </div>
               </div>
 
-              <pre className="p-4 rounded-xl border border-[#E6E2D8] bg-[#F8F7F4] font-mono text-xs text-[#141413] overflow-x-auto max-h-[460px] whitespace-pre-wrap break-words leading-relaxed">
+              <pre className="p-4 rounded-xl border border-[var(--cg-border)] bg-[var(--cg-elevated)] font-mono text-xs text-[var(--cg-ink)] overflow-x-auto max-h-[460px] whitespace-pre-wrap break-words leading-relaxed">
                 {selectedAsset.content}
               </pre>
             </>
@@ -266,16 +270,16 @@ export default function AssetsPage() {
       {createOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-[#141413]/45 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
             onClick={() => setCreateOpen(false)}
           />
-          <div className="relative z-10 w-full max-w-lg rounded-2xl bg-white border border-[#E6E2D8] p-6 shadow-2xl space-y-4">
+          <div className="relative z-10 w-full max-w-lg rounded-2xl bg-[var(--cg-surface)] border border-[var(--cg-border)] p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#141413]">Create Vault Asset</h3>
+              <h3 className="text-base font-semibold text-[var(--cg-ink)]">Create Vault Asset</h3>
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
-                className="p-1 rounded-md text-[#5C5A54]"
+                className="p-1 rounded-md text-[var(--cg-secondary)] hover:bg-[var(--cg-elevated)]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -283,23 +287,23 @@ export default function AssetsPage() {
 
             <form onSubmit={handleCreateAsset} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold mb-1">Filename</label>
+                <label className="block text-xs font-medium text-[var(--cg-secondary)] mb-1">Filename</label>
                 <input
                   type="text"
                   required
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="q4-meta-creative-sop.md"
-                  className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 text-sm focus:bg-white focus:outline-none focus:border-[#059669]"
+                  className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] px-3 py-2 text-sm text-[var(--cg-ink)] focus:outline-none focus:border-emerald-500"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Kind</label>
+                  <label className="block text-xs font-medium text-[var(--cg-secondary)] mb-1">Kind</label>
                   <select
                     value={newKind}
                     onChange={(e) => setNewKind(e.target.value as AssetItem['kind'])}
-                    className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] px-3 py-2 text-sm text-[var(--cg-ink)]"
                   >
                     <option value="sop">SOP Document</option>
                     <option value="catalog">Catalog Data</option>
@@ -308,11 +312,11 @@ export default function AssetsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Format</label>
+                  <label className="block text-xs font-medium text-[var(--cg-secondary)] mb-1">Format</label>
                   <select
                     value={newFormat}
                     onChange={(e) => setNewFormat(e.target.value as AssetItem['format'])}
-                    className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 text-sm"
+                    className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] px-3 py-2 text-sm text-[var(--cg-ink)]"
                   >
                     <option value="md">.md</option>
                     <option value="json">.json</option>
@@ -321,36 +325,36 @@ export default function AssetsPage() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">Tags (comma-separated)</label>
+                <label className="block text-xs font-medium text-[var(--cg-secondary)] mb-1">Tags (comma-separated)</label>
                 <input
                   type="text"
                   value={newTags}
                   onChange={(e) => setNewTags(e.target.value)}
-                  className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 text-sm focus:bg-white"
+                  className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] px-3 py-2 text-sm text-[var(--cg-ink)]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">Content</label>
+                <label className="block text-xs font-medium text-[var(--cg-secondary)] mb-1">Content</label>
                 <textarea
                   rows={6}
                   required
                   value={newContent}
                   onChange={(e) => setNewContent(e.target.value)}
                   placeholder="# Standard Operating Procedure..."
-                  className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] p-3 font-mono text-xs focus:bg-white focus:outline-none focus:border-[#059669]"
+                  className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] p-3 font-mono text-xs text-[var(--cg-ink)] focus:outline-none focus:border-emerald-500"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setCreateOpen(false)}
-                  className="px-3.5 py-2 rounded-lg border border-[#E6E2D8] text-xs font-semibold"
+                  className="px-3.5 py-2 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] text-xs font-semibold text-[var(--cg-secondary)]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-lg bg-[#059669] text-white text-xs font-semibold"
+                  className="px-4 py-2 rounded-lg bg-[var(--cg-btn-bg)] text-[var(--cg-btn-fg)] text-xs font-semibold cursor-pointer"
                 >
                   Save to Vault
                 </button>

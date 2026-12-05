@@ -6,9 +6,9 @@ import {
   ArrowRight,
   Building2,
   Check,
-  Edit3,
   Plus,
   Trash2,
+  UserCog,
   UserPlus,
   Users,
   X,
@@ -17,7 +17,7 @@ import { AppShell } from '@/components/AppShell';
 import { useWorkspace } from '@/components/WorkspaceProvider';
 import type { OrganizationMember } from '@/lib/types';
 
-export default function OrganizationListPage() {
+export default function OrganizationPage() {
   const {
     snapshot,
     activeOrg,
@@ -49,54 +49,40 @@ export default function OrganizationListPage() {
     });
     setMemberName('');
     setMemberEmail('');
-    setMemberRole('Operator');
     setInviteOpenForOrg(null);
   };
 
   const handleProfileSave = (e: React.FormEvent) => {
     e.preventDefault();
     updateProfile({
-      name: profName.trim() || snapshot.profile.name,
-      title: profTitle.trim() || snapshot.profile.title,
-      location: profLocation.trim() || snapshot.profile.location,
+      name: profName.trim() || 'Akash Jadon',
+      title: profTitle.trim() || 'AI Agent & Automation Engineer',
+      location: profLocation.trim() || 'India (Remote)',
     });
     setProfileSaved(true);
     setTimeout(() => {
       setProfileSaved(false);
       setProfileModalOpen(false);
-    }, 600);
+    }, 800);
   };
 
   return (
     <AppShell
-      title="Organizations & Tenants"
-      subtitle="Manage isolated commerce workspaces, operator permissions, business profiles, and credit allocations."
+      title="Organization"
+      subtitle="TENANCY · Multi-tenant brand scopes, operator RBAC permissions, credit allocations, and profile controls."
       actions={
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => {
-              setProfName(snapshot.profile.name);
-              setProfTitle(snapshot.profile.title);
-              setProfLocation(snapshot.profile.location);
-              setProfileModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E6E2D8] bg-white text-xs font-semibold text-[#141413] hover:border-[#141413]"
+            onClick={() => setProfileModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-surface)] text-xs font-semibold text-[var(--cg-ink)] hover:border-[var(--cg-border-strong)] cursor-pointer"
           >
-            <Edit3 className="w-3.5 h-3.5" />
+            <UserCog className="w-3.5 h-3.5 text-emerald-400" />
             <span>Update Profile</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setInviteOpenForOrg(activeOrg.id)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E6E2D8] bg-white text-xs font-semibold text-[#141413] hover:border-[#059669]"
-          >
-            <UserPlus className="w-3.5 h-3.5 text-[#059669]" />
-            <span>Invite Members</span>
           </button>
           <Link
             href="/organization/create"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141413] text-white text-xs font-semibold hover:bg-[#292926]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--cg-btn-bg)] text-[var(--cg-btn-fg)] text-xs font-semibold hover:opacity-90"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Create Organization</span>
@@ -105,67 +91,70 @@ export default function OrganizationListPage() {
       }
     >
       <div className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        {/* Organizations Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {snapshot.organizations.map((org) => {
             const isActive = org.id === activeOrg.id;
             const pct = Math.min(100, Math.round((org.usedCredits / org.totalCredits) * 100));
             return (
               <div
                 key={org.id}
-                className={`rounded-2xl border bg-white p-5 flex flex-col justify-between gap-4 transition-colors ${
-                  isActive ? 'border-[#059669]' : 'border-[#E6E2D8]'
+                className={`rounded-xl border p-5 flex flex-col justify-between gap-4 transition-colors ${
+                  isActive
+                    ? 'border-emerald-500/60 bg-[var(--cg-surface)]'
+                    : 'border-[var(--cg-border)] bg-[var(--cg-surface)]'
                 }`}
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-[#F2EFE8] border border-[#E6E2D8] flex items-center justify-center shrink-0">
-                        <Building2 className="w-5 h-5 text-[#141413]" />
+                      <div className="w-10 h-10 rounded-xl bg-[var(--cg-elevated)] border border-[var(--cg-border)] flex items-center justify-center shrink-0">
+                        <Building2 className="w-5 h-5 text-[var(--cg-ink)]" />
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h2 className="text-base font-bold text-[#141413] break-words">
+                          <h2 className="text-base font-semibold text-[var(--cg-ink)] break-words">
                             {org.name}
                           </h2>
                           {isActive && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
                               ACTIVE SCOPE
                             </span>
                           )}
                         </div>
-                        <div className="text-xs text-[#5C5A54] break-words">
+                        <div className="text-xs text-[var(--cg-secondary)] break-words">
                           {org.industry} · {org.domain}
                         </div>
                       </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded-md bg-[#F8F7F4] border border-[#E6E2D8] text-[10px] font-mono text-[#5C5A54] shrink-0">
+                    <span className="px-2 py-0.5 rounded-md bg-[var(--cg-elevated)] border border-[var(--cg-border)] text-[10px] font-mono text-[var(--cg-secondary)] shrink-0">
                       {org.plan}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 text-xs">
-                    <div className="p-2.5 rounded-xl bg-[#F8F7F4] border border-[#E6E2D8]">
-                      <div className="text-[10px] font-mono text-[#847F75]">MEMBERS</div>
-                      <div className="font-bold text-[#141413] mt-0.5">{org.members.length}</div>
+                    <div className="p-2.5 rounded-lg bg-[var(--cg-elevated)] border border-[var(--cg-border)]">
+                      <div className="text-[10px] font-mono text-[var(--cg-muted)]">MEMBERS</div>
+                      <div className="font-semibold text-[var(--cg-ink)] mt-0.5">{org.members.length}</div>
                     </div>
-                    <div className="p-2.5 rounded-xl bg-[#F8F7F4] border border-[#E6E2D8]">
-                      <div className="text-[10px] font-mono text-[#847F75]">CREDITS USED</div>
-                      <div className="font-bold text-[#141413] mt-0.5">{pct}%</div>
+                    <div className="p-2.5 rounded-lg bg-[var(--cg-elevated)] border border-[var(--cg-border)]">
+                      <div className="text-[10px] font-mono text-[var(--cg-muted)]">CREDITS USED</div>
+                      <div className="font-semibold text-[var(--cg-ink)] mt-0.5">{pct}%</div>
                     </div>
-                    <div className="p-2.5 rounded-xl bg-[#F8F7F4] border border-[#E6E2D8]">
-                      <div className="text-[10px] font-mono text-[#847F75]">CURRENCY</div>
-                      <div className="font-bold text-[#141413] mt-0.5">{org.currency}</div>
+                    <div className="p-2.5 rounded-lg bg-[var(--cg-elevated)] border border-[var(--cg-border)]">
+                      <div className="text-[10px] font-mono text-[var(--cg-muted)]">CURRENCY</div>
+                      <div className="font-semibold text-[var(--cg-ink)] mt-0.5">{org.currency}</div>
                     </div>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E6E2D8]">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--cg-border)]">
                   <div className="flex items-center gap-2 flex-wrap">
                     {!isActive && (
                       <button
                         type="button"
                         onClick={() => setActiveOrgId(org.id)}
-                        className="px-3 py-1.5 rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] text-xs font-semibold text-[#141413] hover:border-[#059669]"
+                        className="px-3 py-1.5 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] text-xs font-semibold text-[var(--cg-ink)] hover:border-emerald-500 cursor-pointer"
                       >
                         Switch Scope
                       </button>
@@ -173,7 +162,7 @@ export default function OrganizationListPage() {
                     <button
                       type="button"
                       onClick={() => setInviteOpenForOrg(org.id)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#E6E2D8] bg-white text-xs font-semibold text-[#141413] hover:border-[#059669]"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] text-xs font-semibold text-[var(--cg-ink)] hover:border-emerald-500 cursor-pointer"
                     >
                       <UserPlus className="w-3.5 h-3.5" />
                       <span>Invite</span>
@@ -181,7 +170,7 @@ export default function OrganizationListPage() {
                   </div>
                   <Link
                     href={`/organization/${org.id}`}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141413] text-white text-xs font-semibold hover:bg-[#292926]"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--cg-btn-bg)] text-[var(--cg-btn-fg)] text-xs font-semibold hover:opacity-90"
                   >
                     <span>Manage Tenant</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -193,18 +182,18 @@ export default function OrganizationListPage() {
         </div>
 
         {/* Active Organization Members Quick Table */}
-        <section className="rounded-2xl border border-[#E6E2D8] bg-white p-5 space-y-4">
+        <section className="rounded-xl border border-[var(--cg-border)] bg-[var(--cg-surface)] p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-[#059669]" />
-              <h2 className="text-sm font-bold text-[#141413]">
+              <Users className="w-4 h-4 text-emerald-400" />
+              <h2 className="text-sm font-semibold text-[var(--cg-ink)]">
                 {activeOrg.name} — Team Roster ({activeOrg.members.length})
               </h2>
             </div>
             <button
               type="button"
               onClick={() => setInviteOpenForOrg(activeOrg.id)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#059669] text-white text-xs font-semibold hover:bg-[#047857]"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--cg-btn-bg)] text-[var(--cg-btn-fg)] text-xs font-semibold hover:opacity-90 cursor-pointer"
             >
               <UserPlus className="w-3.5 h-3.5" />
               <span>Add Member</span>
@@ -214,7 +203,7 @@ export default function OrganizationListPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-[#E6E2D8] text-[11px] font-mono uppercase text-[#847F75]">
+                <tr className="border-b border-[var(--cg-border)] text-[11px] font-mono uppercase text-[var(--cg-muted)]">
                   <th className="py-2.5 pr-4">Operator</th>
                   <th className="py-2.5 pr-4">Email</th>
                   <th className="py-2.5 pr-4">Status</th>
@@ -222,17 +211,17 @@ export default function OrganizationListPage() {
                   <th className="py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E6E2D8]">
+              <tbody className="divide-y divide-[var(--cg-border)]">
                 {activeOrg.members.map((member) => (
                   <tr key={member.id}>
-                    <td className="py-3 pr-4 font-semibold text-[#141413]">{member.name}</td>
-                    <td className="py-3 pr-4 font-mono text-[#5C5A54]">{member.email}</td>
+                    <td className="py-3 pr-4 font-semibold text-[var(--cg-ink)]">{member.name}</td>
+                    <td className="py-3 pr-4 font-mono text-[var(--cg-secondary)]">{member.email}</td>
                     <td className="py-3 pr-4">
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold ${
                           member.status === 'Active'
-                            ? 'bg-[#ECFDF5] text-[#059669]'
-                            : 'bg-[#FEF3C7] text-[#B45309]'
+                            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
+                            : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
                         }`}
                       >
                         {member.status}
@@ -249,7 +238,7 @@ export default function OrganizationListPage() {
                             e.target.value as OrganizationMember['role']
                           )
                         }
-                        className="rounded-md border border-[#E6E2D8] bg-[#F8F7F4] px-2 py-1 text-xs font-medium text-[#141413]"
+                        className="rounded-md border border-[var(--cg-border)] bg-[var(--cg-elevated)] px-2 py-1 text-xs font-medium text-[var(--cg-ink)]"
                       >
                         <option value="Owner">Owner</option>
                         <option value="Admin">Admin</option>
@@ -262,7 +251,7 @@ export default function OrganizationListPage() {
                         type="button"
                         onClick={() => removeOrgMember(activeOrg.id, member.id)}
                         disabled={activeOrg.members.length <= 1}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs text-[#C2410C] hover:bg-[#FEF2F2] disabled:opacity-35"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs text-rose-400 hover:bg-rose-500/10 disabled:opacity-35 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>Remove</span>
@@ -280,16 +269,18 @@ export default function OrganizationListPage() {
       {inviteOpenForOrg && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-[#141413]/45 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
             onClick={() => setInviteOpenForOrg(null)}
           />
-          <div className="relative z-10 w-full max-w-md rounded-2xl bg-white border border-[#E6E2D8] p-6 shadow-2xl space-y-4">
+          <div className="relative z-10 w-full max-w-md rounded-2xl bg-[var(--cg-surface)] border border-[var(--cg-border)] p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#141413]">Invite Organization Member</h3>
+              <h3 className="text-base font-semibold text-[var(--cg-ink)]">
+                Invite Organization Member
+              </h3>
               <button
                 type="button"
                 onClick={() => setInviteOpenForOrg(null)}
-                className="p-1 rounded-md text-[#5C5A54] hover:bg-[#F2EFE8]"
+                className="p-1 rounded-md text-[var(--cg-secondary)] hover:bg-[var(--cg-elevated)]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -297,33 +288,39 @@ export default function OrganizationListPage() {
 
             <form onSubmit={handleInviteSubmit} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold mb-1">Full Name</label>
+                <label className="block text-xs font-medium text-[var(--cg-secondary)] mb-1">
+                  Full Name
+                </label>
                 <input
                   type="text"
                   required
                   value={memberName}
                   onChange={(e) => setMemberName(e.target.value)}
                   placeholder="Priya Sharma"
-                  className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 text-sm focus:outline-none focus:border-[#059669] focus:bg-white"
+                  className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] px-3 py-2 text-sm text-[var(--cg-ink)] focus:outline-none focus:border-emerald-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">Email Address</label>
+                <label className="block text-xs font-medium text-[var(--cg-secondary)] mb-1">
+                  Email Address
+                </label>
                 <input
                   type="email"
                   required
                   value={memberEmail}
                   onChange={(e) => setMemberEmail(e.target.value)}
                   placeholder="priya@akashworks.online"
-                  className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 text-sm focus:outline-none focus:border-[#059669] focus:bg-white"
+                  className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] px-3 py-2 text-sm text-[var(--cg-ink)] focus:outline-none focus:border-emerald-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">Scoped Role</label>
+                <label className="block text-xs font-medium text-[var(--cg-secondary)] mb-1">
+                  Scoped Role
+                </label>
                 <select
                   value={memberRole}
                   onChange={(e) => setMemberRole(e.target.value as OrganizationMember['role'])}
-                  className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 text-sm focus:outline-none focus:border-[#059669]"
+                  className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] px-3 py-2 text-sm text-[var(--cg-ink)] focus:outline-none focus:border-emerald-500"
                 >
                   <option value="Admin">Admin</option>
                   <option value="Operator">Operator</option>
@@ -334,13 +331,13 @@ export default function OrganizationListPage() {
                 <button
                   type="button"
                   onClick={() => setInviteOpenForOrg(null)}
-                  className="px-3.5 py-2 rounded-lg border border-[#E6E2D8] text-xs font-semibold text-[#5C5A54]"
+                  className="px-3.5 py-2 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] text-xs font-semibold text-[var(--cg-secondary)]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-lg bg-[#059669] text-white text-xs font-semibold hover:bg-[#047857]"
+                  className="px-4 py-2 rounded-lg bg-[var(--cg-btn-bg)] text-[var(--cg-btn-fg)] text-xs font-semibold cursor-pointer"
                 >
                   Send Invite
                 </button>
@@ -354,64 +351,72 @@ export default function OrganizationListPage() {
       {profileModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
-            className="fixed inset-0 bg-[#141413]/45 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
             onClick={() => setProfileModalOpen(false)}
           />
-          <div className="relative z-10 w-full max-w-md rounded-2xl bg-white border border-[#E6E2D8] p-6 shadow-2xl space-y-4">
+          <div className="relative z-10 w-full max-w-md rounded-2xl bg-[var(--cg-surface)] border border-[var(--cg-border)] p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#141413]">Update Operator Profile</h3>
+              <h3 className="text-base font-semibold text-[var(--cg-ink)]">
+                Update Operator Profile
+              </h3>
               <button
                 type="button"
                 onClick={() => setProfileModalOpen(false)}
-                className="p-1 rounded-md text-[#5C5A54] hover:bg-[#F2EFE8]"
+                className="p-1 rounded-md text-[var(--cg-secondary)] hover:bg-[var(--cg-elevated)]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <form onSubmit={handleProfileSave} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold mb-1">Display Name</label>
+                <label className="block text-xs font-medium text-[var(--cg-secondary)] mb-1">
+                  Display Name
+                </label>
                 <input
                   type="text"
                   required
                   value={profName}
                   onChange={(e) => setProfName(e.target.value)}
-                  className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 text-sm focus:outline-none focus:border-[#059669] focus:bg-white"
+                  className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] px-3 py-2 text-sm text-[var(--cg-ink)] focus:outline-none focus:border-emerald-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">Title</label>
+                <label className="block text-xs font-medium text-[var(--cg-secondary)] mb-1">
+                  Title
+                </label>
                 <input
                   type="text"
                   required
                   value={profTitle}
                   onChange={(e) => setProfTitle(e.target.value)}
-                  className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 text-sm focus:outline-none focus:border-[#059669] focus:bg-white"
+                  className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] px-3 py-2 text-sm text-[var(--cg-ink)] focus:outline-none focus:border-emerald-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold mb-1">Location</label>
+                <label className="block text-xs font-medium text-[var(--cg-secondary)] mb-1">
+                  Location
+                </label>
                 <input
                   type="text"
                   required
                   value={profLocation}
                   onChange={(e) => setProfLocation(e.target.value)}
-                  className="w-full rounded-lg border border-[#E6E2D8] bg-[#F8F7F4] px-3 py-2 text-sm focus:outline-none focus:border-[#059669] focus:bg-white"
+                  className="w-full rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] px-3 py-2 text-sm text-[var(--cg-ink)] focus:outline-none focus:border-emerald-500"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setProfileModalOpen(false)}
-                  className="px-3.5 py-2 rounded-lg border border-[#E6E2D8] text-xs font-semibold text-[#5C5A54]"
+                  className="px-3.5 py-2 rounded-lg border border-[var(--cg-border)] bg-[var(--cg-elevated)] text-xs font-semibold text-[var(--cg-secondary)]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#141413] text-white text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--cg-btn-bg)] text-[var(--cg-btn-fg)] text-xs font-semibold cursor-pointer"
                 >
-                  {profileSaved && <Check className="w-3.5 h-3.5 text-[#6EE7B7]" />}
+                  {profileSaved && <Check className="w-3.5 h-3.5 text-emerald-500" />}
                   <span>{profileSaved ? 'Saved' : 'Save Profile'}</span>
                 </button>
               </div>

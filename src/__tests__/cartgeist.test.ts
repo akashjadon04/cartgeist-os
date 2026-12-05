@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { POST as executeWorkflowRoute } from '@/app/api/v1/workflows/execute/route';
 import { executeAgentTurn } from '@/lib/agent-engine';
 import { createInitialSnapshot, INITIAL_AGENTS } from '@/lib/catalog';
 import { runCartGeistEvalSuite } from '@/lib/evals';
@@ -95,5 +96,47 @@ describe('CartGeist OS — 15 Specialists, Guardrails, n8n Bridge & Scoped MCP',
     const summary = await runCartGeistEvalSuite();
     expect(summary.passed).toBe(summary.total);
     expect(summary.passRate).toBe(100);
+  });
+
+  it('executes workflow nodes through node:vm and emits SHA-256 + HMAC proofs', async () => {
+    const snap = createInitialSnapshot();
+    const targetWorkflow = snap.workflows[0];
+    expect(targetWorkflow).toBeDefined();
+
+    const req = new Request('http://localhost/api/v1/workflows/execute', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        workflowId: targetWorkflow.id,
+        payload: { orderId: '#CG-VERIFY-42', refundUsd: 25 },
+        snapshot: snap,
+      }),
+    });
+
+    const resp = await executeWorkflowRoute(req);
+    expect(resp.status).toBe(200);
+    const data = (await resp.json()) as {
+      ok: boolean;
+      execution?: {
+        status: string;
+        hmacDigest: string;
+        output?: {
+          nodesExecuted?: number;
+          payloadSha256?: string;
+          trace?: Array<{ runtime: string; proofSha256: string; status: string }>;
+        };
+      };
+    };
+
+    expect(data.ok).toBe(true);
+    expect(data.execution?.status).toBe('success');
+    expect(data.execution?.hmacDigest).toMatch(/^[a-f0-9]{64}$/);
+    expect(data.execution?.output?.payloadSha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(data.execution?.output?.trace?.length).toBe(targetWorkflow.nodes.length);
+    for (const step of data.execution?.output?.trace ?? []) {
+      expect(step.runtime).toBe('node:vm + sha256');
+      expect(step.proofSha256).toHaveLength(24);
+      expect(step.status).toBe('executed');
+    }
   });
 });
