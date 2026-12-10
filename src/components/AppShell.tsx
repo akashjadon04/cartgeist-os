@@ -58,6 +58,9 @@ export function AppShell({
   const {
     snapshot,
     activeOrg,
+    activeRole,
+    syncError,
+    clearSyncError,
     setActiveOrgId,
     signOut,
     inviteOrgMember,
@@ -334,20 +337,23 @@ export function AppShell({
 
             <div className="h-6 w-px bg-border-lm dark:bg-border hidden sm:block" />
 
-            {/* ProfileIcon + SignOut */}
+            {/* ProfileIcon + Role + SignOut */}
             <Link
               href="/profile"
               className="inline-flex h-9 items-center gap-2 rounded-md border border-border-lm dark:border-border bg-bg-light-lm dark:bg-bg-light px-2.5 text-xs font-medium text-text-lm dark:text-text hover:bg-bg-lm dark:hover:bg-bg"
-              title="Operator Profile & Credits"
+              title={`${snapshot.profile.email} (${activeRole})`}
             >
               <UserCircle2 className="h-4 w-4 text-primary-lm dark:text-primary" />
               <span className="hidden md:inline max-w-[100px] truncate">{snapshot.profile.name}</span>
+              <span className="hidden lg:inline rounded px-1.5 py-0.5 text-[10px] font-mono bg-[#0056D2]/12 text-[#0056D2] dark:text-primary border border-[#0056D2]/25">
+                {activeRole}
+              </span>
             </Link>
 
             <button
               type="button"
-              onClick={() => {
-                void signOut();
+              onClick={async () => {
+                await signOut();
                 router.push('/signin');
               }}
               aria-label="Sign out"
@@ -358,6 +364,19 @@ export function AppShell({
             </button>
           </div>
         </header>
+
+        {syncError && (
+          <div className="mx-4 sm:mx-6 lg:mx-8 mt-4 flex items-center justify-between gap-3 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-700 dark:text-rose-200">
+            <span>{syncError}</span>
+            <button
+              type="button"
+              onClick={clearSyncError}
+              className="rounded px-2 py-0.5 font-semibold hover:bg-rose-500/15 cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {/* Page Container */}
         <main className="flex flex-1 flex-col px-4 sm:px-6 lg:px-8 py-6">

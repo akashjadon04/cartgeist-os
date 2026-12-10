@@ -1,19 +1,49 @@
 import vm from 'node:vm';
 import { NextResponse } from 'next/server';
+import { getSessionUser } from '@/lib/auth';
 import { evaluateHitlPolicy, evaluatePromptShield } from '@/lib/guardrails';
 import { createSignedAuditEntry, sha256Hex } from '@/lib/hmac';
-import { readServerWorkspace, writeServerWorkspace } from '@/lib/server-store';
+import {
+  canRoleMutateWorkspace,
+  isOfflineTestMode,
+  readOfflineFallbackWorkspace,
+  readUserWorkspace,
+  writeAuthenticatedSnapshotDirect,
+  writeOfflineFallbackWorkspace,
+} from '@/lib/server-store';
 import type { WorkflowExecution, WorkspaceSnapshot } from '@/lib/types';
+
+export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request) {
   try {
     const body = (await req.json()) as {
       workflowId?: string;
+      orgId?: string;
       payload?: Record<string, unknown>;
       snapshot?: Partial<WorkspaceSnapshot>;
     };
 
-    const snapshot = await readServerWorkspace(body.snapshot);
+    let snapshot: WorkspaceSnapshot;
+    let sessionUser = null;
+
+    if (isOfflineTestMode()) {
+      snapshot = await readOfflineFallbackWorkspace(body.snapshot);
+    } else {
+      sessionUser = await getSessionUser(req);
+      if (!sessionUser) {
+        return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
+      }
+      const userWs = await readUserWorkspace(sessionUser, body.orgId ?? body.snapshot?.activeOrgId);
+      if (!canRoleMutateWorkspace(userWs.activeRole)) {
+        return NextResponse.json(
+          { ok: false, error: 'Viewer role cannot execute n8n workflows.' },
+          { status: 403 }
+        );
+      }
+      snapshot = userWs.snapshot;
+    }
+
     const workflow = snapshot.workflows.find((w) => w.id === body.workflowId);
     if (!workflow) {
       return NextResponse.json({ ok: false, error: 'Workflow not found.' }, { status: 404 });
@@ -59,7 +89,12 @@ export async function POST(req: Request) {
 
       snapshot.executions = [execution, ...snapshot.executions];
       snapshot.auditLedger = [...snapshot.auditLedger, audit];
-      await writeServerWorkspace(snapshot);
+
+      if (isOfflineTestMode()) {
+        await writeOfflineFallbackWorkspace(snapshot);
+      } else if (sessionUser) {
+        await writeAuthenticatedSnapshotDirect(sessionUser, snapshot);
+      }
       return NextResponse.json({ ok: true, execution, audit });
     }
 
@@ -71,7 +106,6 @@ export async function POST(req: Request) {
       explicitAmountUsd: rawAmount,
     });
 
-    // Execute every workflow step via real node:vm sandbox transforms & SHA-256 verification
     const nodeTrace = workflow.nodes.map((n, i) => {
       const stepStart = performance.now();
       const ctx = vm.createContext({
@@ -139,7 +173,18 @@ export async function POST(req: Request) {
     workflow.runCount += 1;
     snapshot.executions = [execution, ...snapshot.executions];
     snapshot.auditLedger = [...snapshot.auditLedger, audit];
-    await writeServerWorkspace(snapshot);
+
+    const org = snapshot.organizations.find((o) => o.id === snapshot.activeOrgId);
+    if (org) {
+      org.usedCredits += 18;
+      org.creditBreakdown.workflows += 18;
+    }
+
+    if (isOfflineTestMode()) {
+      await writeOfflineFallbackWorkspace(snapshot);
+    } else if (sessionUser) {
+      await writeAuthenticatedSnapshotDirect(sessionUser, snapshot);
+    }
 
     return NextResponse.json({ ok: true, execution, audit });
   } catch (error) {

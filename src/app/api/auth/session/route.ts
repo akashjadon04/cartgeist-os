@@ -1,66 +1,38 @@
 import { NextResponse } from 'next/server';
-import { readServerWorkspace, writeServerWorkspace } from '@/lib/server-store';
+import { getAuth, getSessionUser } from '@/lib/auth';
+import { hasDatabaseUrl } from '@/db';
 
-export async function GET() {
-  const snapshot = await readServerWorkspace();
+export const dynamic = 'force-dynamic';
+
+export async function GET(req: Request) {
+  const user = await getSessionUser(req);
+  if (!user) {
+    return NextResponse.json({
+      ok: true,
+      signedIn: false,
+      user: null,
+      databaseConfigured: hasDatabaseUrl(),
+    });
+  }
   return NextResponse.json({
-    authenticated: snapshot.sessionSignedIn,
-    profile: {
-      name: snapshot.profile.name,
-      email: snapshot.profile.email,
-      role: snapshot.profile.role,
-      orgId: snapshot.activeOrgId,
-    },
+    ok: true,
+    signedIn: true,
+    user,
+    databaseConfigured: hasDatabaseUrl(),
   });
 }
 
-export async function POST(req: Request) {
+export async function DELETE(req: Request) {
+  if (!hasDatabaseUrl()) {
+    return NextResponse.json({ ok: true, signedIn: false });
+  }
   try {
-    const body = (await req.json()) as {
-      mode?: 'sandbox' | 'credentials';
-      email?: string;
-      name?: string;
-    };
-    const snapshot = await readServerWorkspace();
-    const nextEmail = body.email?.trim() || 'akash@akashworks.online';
-    const nextName =
-      body.name?.trim() ||
-      (nextEmail === 'akash@akashworks.online' ? 'Akash Jadon' : nextEmail.split('@')[0].replace(/[._-]+/g, ' '));
-
-    snapshot.sessionSignedIn = true;
-    snapshot.profile = {
-      ...snapshot.profile,
-      name: nextName,
-      email: nextEmail,
-      verified: true,
-      active: true,
-      lastActiveAt: new Date().toISOString(),
-    };
-    await writeServerWorkspace(snapshot);
-
-    const res = NextResponse.json({
-      ok: true,
-      authenticated: true,
-      profile: snapshot.profile,
-    });
-    res.cookies.set('cg_session', nextEmail, {
-      httpOnly: true,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 60 * 60 * 24 * 7,
+    const res = await getAuth().api.signOut({
+      headers: req.headers,
+      asResponse: true,
     });
     return res;
   } catch {
-    return NextResponse.json({ ok: false, error: 'Invalid session payload' }, { status: 400 });
+    return NextResponse.json({ ok: true, signedIn: false });
   }
-}
-
-export async function DELETE() {
-  const snapshot = await readServerWorkspace();
-  snapshot.sessionSignedIn = false;
-  await writeServerWorkspace(snapshot);
-
-  const res = NextResponse.json({ ok: true, authenticated: false });
-  res.cookies.set('cg_session', '', { path: '/', maxAge: 0 });
-  return res;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createInitialSnapshot } from '@/lib/catalog';
 import { createSignedAuditEntry } from '@/lib/hmac';
 import type {
@@ -23,7 +23,6 @@ import type {
   WorkflowItem,
   WorkspaceSnapshot,
 } from '@/lib/types';
-import { loadWorkspaceSnapshot, saveWorkspaceSnapshot } from '@/lib/workspace-store';
 
 interface SendChatOptions {
   prompt: string;
@@ -35,9 +34,15 @@ interface SendChatOptions {
 interface WorkspaceContextValue {
   snapshot: WorkspaceSnapshot;
   hydrated: boolean;
+  activeRole: OrganizationMember['role'];
+  syncError: string | null;
+  clearSyncError: () => void;
   activeOrg: Organization;
+  refreshWorkspace: (orgId?: string) => Promise<void>;
   setActiveOrgId: (orgId: string) => void;
   signInSandbox: (email?: string, name?: string) => Promise<void>;
+  signInWithPassword: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  signUpWithPassword: (name: string, email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   signOut: () => Promise<void>;
   updateProfile: (patch: Partial<OperatorProfile>) => void;
   createOrganization: (input: {
@@ -102,13 +107,52 @@ interface WorkspaceContextValue {
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
-  const [snapshot, setSnapshot] = useState<WorkspaceSnapshot>(() => createInitialSnapshot());
+  const [snapshot, setSnapshot] = useState<WorkspaceSnapshot>(() => ({
+    ...createInitialSnapshot(),
+    sessionSignedIn: false,
+  }));
   const [hydrated, setHydrated] = useState(false);
+  const [activeRole, setActiveRole] = useState<OrganizationMember['role']>('Owner');
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
 
+  const snapshotRef = useRef<WorkspaceSnapshot>(snapshot);
+  snapshotRef.current = snapshot;
+  const syncQueueRef = useRef<Promise<void>>(Promise.resolve());
+
+  const clearSyncError = useCallback(() => setSyncError(null), []);
+
+  const refreshWorkspace = useCallback(async (orgId?: string) => {
+    try {
+      await syncQueueRef.current;
+      const endpoint = orgId
+        ? `/api/v1/workspace?orgId=${encodeURIComponent(orgId)}`
+        : '/api/v1/workspace';
+      const res = await fetch(endpoint, { cache: 'no-store' });
+      if (res.status === 401) {
+        const blank = { ...createInitialSnapshot(), sessionSignedIn: false };
+        snapshotRef.current = blank;
+        setSnapshot(blank);
+        setActiveRole('Owner');
+        return;
+      }
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        ok: boolean;
+        snapshot?: WorkspaceSnapshot;
+        activeRole?: OrganizationMember['role'];
+      };
+      if (data.ok && data.snapshot) {
+        snapshotRef.current = data.snapshot;
+        setSnapshot(data.snapshot);
+        setActiveRole(data.activeRole ?? 'Owner');
+      }
+    } catch {
+      // Keep current view if transient network glitch
+    }
+  }, []);
+
   useEffect(() => {
-    const loaded = loadWorkspaceSnapshot();
-    setSnapshot(loaded);
     try {
       const savedTheme = localStorage.getItem('cartgeist_theme');
       const resolved = savedTheme === 'light' ? 'light' : 'dark';
@@ -118,8 +162,12 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     } catch {
       document.documentElement.classList.add('dark');
     }
-    setHydrated(true);
-  }, []);
+
+    void (async () => {
+      await refreshWorkspace();
+      setHydrated(true);
+    })();
+  }, [refreshWorkspace]);
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => {
@@ -139,13 +187,63 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const commit = useCallback((updater: (prev: WorkspaceSnapshot) => WorkspaceSnapshot) => {
-    setSnapshot((prev) => {
-      const next = updater(prev);
-      saveWorkspaceSnapshot(next);
-      return next;
-    });
+  const syncToServer = useCallback((nextSnapshot: WorkspaceSnapshot) => {
+    syncQueueRef.current = syncQueueRef.current
+      .catch(() => {})
+      .then(async () => {
+        try {
+          const res = await fetch('/api/v1/workspace', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ snapshot: nextSnapshot }),
+          });
+          if (res.status === 401) return;
+          if (!res.ok) {
+            const errData = (await res.json().catch(() => ({}))) as { error?: string };
+            setSyncError(errData.error || 'Action denied by organization permissions.');
+            // Re-sync authoritative state from Neon SQL
+            const verifyRes = await fetch('/api/v1/workspace', { cache: 'no-store' });
+            if (verifyRes.ok) {
+              const verified = (await verifyRes.json()) as {
+                ok: boolean;
+                snapshot?: WorkspaceSnapshot;
+                activeRole?: OrganizationMember['role'];
+              };
+              if (verified.ok && verified.snapshot) {
+                snapshotRef.current = verified.snapshot;
+                setSnapshot(verified.snapshot);
+                setActiveRole(verified.activeRole ?? 'Owner');
+              }
+            }
+            return;
+          }
+          const updated = (await res.json()) as {
+            ok: boolean;
+            snapshot?: WorkspaceSnapshot;
+            activeRole?: OrganizationMember['role'];
+          };
+          if (updated.ok && updated.snapshot) {
+            // Reconcile server-resolved org member statuses without wiping newer local mutations
+            setSyncError(null);
+            setActiveRole(updated.activeRole ?? 'Owner');
+          }
+        } catch {
+          // Non-fatal network error
+        }
+      });
   }, []);
+
+  const commit = useCallback(
+    (updater: (prev: WorkspaceSnapshot) => WorkspaceSnapshot, opts?: { skipServerSync?: boolean }) => {
+      const next = updater(snapshotRef.current);
+      snapshotRef.current = next;
+      setSnapshot(next);
+      if (!opts?.skipServerSync && next.sessionSignedIn) {
+        syncToServer(next);
+      }
+    },
+    [syncToServer]
+  );
 
   const activeOrg = useMemo(() => {
     return (
@@ -156,52 +254,99 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   const setActiveOrgId = useCallback(
     (orgId: string) => {
-      commit((prev) => ({ ...prev, activeOrgId: orgId }));
+      setSyncError(null);
+      void refreshWorkspace(orgId);
     },
-    [commit]
+    [refreshWorkspace]
   );
 
-  const signInSandbox = useCallback(
-    async (email?: string, name?: string) => {
+  const signInWithPassword = useCallback(
+    async (email: string, password: string): Promise<{ ok: boolean; error?: string }> => {
       try {
-        await fetch('/api/auth/session', {
+        const res = await fetch('/api/auth/sign-in/email', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ mode: email ? 'credentials' : 'sandbox', email, name }),
+          body: JSON.stringify({
+            email: email.trim().toLowerCase(),
+            password,
+          }),
         });
-      } catch {
-        // Local persistence still updates cleanly
-      }
-      commit((prev) => {
-        const nextEmail = email?.trim() || 'akash@akashworks.online';
-        const nextName =
-          name?.trim() ||
-          (nextEmail === 'akash@akashworks.online' ? 'Akash Jadon' : nextEmail.split('@')[0]);
+        const data = (await res.json().catch(() => ({}))) as { message?: string; error?: { message?: string } };
+        if (!res.ok) {
+          return {
+            ok: false,
+            error: data.message || data.error?.message || 'Invalid email or password.',
+          };
+        }
+        await refreshWorkspace();
+        return { ok: true };
+      } catch (err) {
         return {
-          ...prev,
-          sessionSignedIn: true,
-          profile: {
-            ...prev.profile,
-            name: nextName,
-            email: nextEmail,
-            verified: true,
-            active: true,
-            lastActiveAt: new Date().toISOString(),
-          },
+          ok: false,
+          error: err instanceof Error ? err.message : 'Network error signing in.',
         };
-      });
+      }
     },
-    [commit]
+    [refreshWorkspace]
   );
+
+  const signUpWithPassword = useCallback(
+    async (name: string, email: string, password: string): Promise<{ ok: boolean; error?: string }> => {
+      try {
+        const res = await fetch('/api/auth/sign-up/email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: name.trim(),
+            email: email.trim().toLowerCase(),
+            password,
+          }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { message?: string; error?: { message?: string } };
+        if (!res.ok) {
+          return {
+            ok: false,
+            error: data.message || data.error?.message || 'Could not create account.',
+          };
+        }
+        await refreshWorkspace();
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Network error provisioning account.',
+        };
+      }
+    },
+    [refreshWorkspace]
+  );
+
+  const signInSandbox = useCallback(async () => {
+    try {
+      const res = await fetch('/api/auth/demo', { method: 'POST' });
+      if (res.ok) {
+        await refreshWorkspace();
+        return;
+      }
+    } catch {
+      // Fallback below
+    }
+    await refreshWorkspace();
+  }, [refreshWorkspace]);
 
   const signOut = useCallback(async () => {
     try {
+      await syncQueueRef.current;
       await fetch('/api/auth/session', { method: 'DELETE' });
     } catch {
       // Ignore network failure
     }
-    commit((prev) => ({ ...prev, sessionSignedIn: false }));
-  }, [commit]);
+    const blank = { ...createInitialSnapshot(), sessionSignedIn: false };
+    snapshotRef.current = blank;
+    setSnapshot(blank);
+    setActiveRole('Owner');
+    setSyncError(null);
+  }, []);
 
   const updateProfile = useCallback(
     (patch: Partial<OperatorProfile>) => {
@@ -398,6 +543,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
       const data = (await res.json()) as {
         ok: boolean;
+        error?: string;
         result?: {
           content: string;
           agentName: string;
@@ -409,10 +555,18 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         };
       };
 
+      if (!res.ok || !data.ok) {
+        if (data.error) setSyncError(data.error);
+      }
+
       const assistantMsg: ChatMessage = {
         id: `msg-a-${Date.now().toString(36)}`,
         role: 'assistant',
-        content: data.result?.content ?? 'Unable to reach execution endpoint.',
+        content:
+          data.result?.content ??
+          (data.error
+            ? `**Access Policy Notice:** ${data.error}`
+            : 'Unable to reach execution endpoint.'),
         createdAt: new Date().toISOString(),
         agentName: data.result?.agentName ?? 'CartGeist Supervisor',
         model: data.result?.model ?? targetModel,
@@ -666,14 +820,18 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch('/api/v1/workflows/execute', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ workflowId, payload, snapshot }),
+        body: JSON.stringify({ workflowId, payload, orgId: snapshotRef.current.activeOrgId, snapshot }),
       });
       const data = (await res.json()) as {
         ok: boolean;
+        error?: string;
         execution?: WorkflowExecution;
         audit?: WorkspaceSnapshot['auditLedger'][number];
       };
-      if (!data.ok || !data.execution) return null;
+      if (!res.ok || !data.ok || !data.execution) {
+        if (data.error) setSyncError(data.error);
+        return null;
+      }
       const execution = data.execution;
       commit((prev) => ({
         ...prev,
@@ -696,7 +854,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
               }
             : org
         ),
-      }));
+      }), { skipServerSync: true });
       return execution;
     },
     [commit, snapshot]
@@ -767,15 +925,19 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       const res = await fetch('/api/v1/guardrails/hitl', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ hitlId, decision, snapshot }),
+        body: JSON.stringify({ hitlId, decision, orgId: snapshotRef.current.activeOrgId, snapshot }),
       });
       const data = (await res.json()) as {
         ok: boolean;
+        error?: string;
         item?: HitlRequest;
         audit?: WorkspaceSnapshot['auditLedger'][number];
         executionResult?: Record<string, unknown> | null;
       };
-      if (!data.ok || !data.item) return;
+      if (!res.ok || !data.ok || !data.item) {
+        if (data.error) setSyncError(data.error);
+        return;
+      }
       const updatedItem = data.item;
       commit((prev) => ({
         ...prev,
@@ -826,7 +988,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
                 : t
             )
           : prev.threads,
-      }));
+      }), { skipServerSync: true });
     },
     [commit, snapshot]
   );
@@ -835,7 +997,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     const res = await fetch('/api/v1/evals', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ snapshot }),
+      body: JSON.stringify({ orgId: snapshotRef.current.activeOrgId, snapshot }),
     });
     const data = (await res.json()) as { ok: boolean; summary: EvalRunSummary };
     commit((prev) => ({
@@ -850,7 +1012,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
             }
           : org
       ),
-    }));
+    }), { skipServerSync: true });
     return data.summary;
   }, [commit, snapshot]);
 
@@ -888,22 +1050,34 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   );
 
   const resetWorkspace = useCallback(() => {
-    const fresh = createInitialSnapshot();
-    saveWorkspaceSnapshot(fresh);
+    const base = createInitialSnapshot();
+    const isDemo = snapshotRef.current.activeOrgId === 'org-akash-commerce';
+    const fresh: WorkspaceSnapshot = {
+      ...base,
+      activeOrgId: snapshotRef.current.activeOrgId,
+      profile: snapshotRef.current.profile,
+      organizations: snapshotRef.current.organizations,
+      secrets: isDemo ? base.secrets : [],
+      hitlQueue: isDemo ? base.hitlQueue : [],
+      threads: isDemo ? base.threads : [],
+    };
+    snapshotRef.current = fresh;
     setSnapshot(fresh);
-    void fetch('/api/v1/workspace', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ snapshot: fresh }),
-    }).catch(() => {});
-  }, []);
+    syncToServer(fresh);
+  }, [syncToServer]);
 
   const value: WorkspaceContextValue = {
     snapshot,
     hydrated,
+    activeRole,
+    syncError,
+    clearSyncError,
     activeOrg,
+    refreshWorkspace,
     setActiveOrgId,
     signInSandbox,
+    signInWithPassword,
+    signUpWithPassword,
     signOut,
     updateProfile,
     createOrganization,

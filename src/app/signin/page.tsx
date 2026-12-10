@@ -9,23 +9,46 @@ import { useWorkspace } from '@/components/WorkspaceProvider';
 
 export default function SignInPage() {
   const router = useRouter();
-  const { signInSandbox } = useWorkspace();
+  const { signInSandbox, signInWithPassword } = useWorkspace();
   const [email, setEmail] = useState('akash@akashworks.online');
-  const [password, setPassword] = useState('operator-sandbox-2026');
+  const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const navigateNext = () => {
+    const nextParam =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('next')
+        : null;
+    router.replace(nextParam && nextParam.startsWith('/') ? nextParam : '/');
+    router.refresh();
+  };
 
   const handleSandbox = async () => {
+    setError(null);
     setBusy(true);
-    await signInSandbox('akash@akashworks.online', 'Akash Jadon');
-    router.push('/');
+    try {
+      await signInSandbox();
+      navigateNext();
+    } catch {
+      setError('Unable to start demo operator session.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
     setBusy(true);
-    await signInSandbox(email, email === 'akash@akashworks.online' ? 'Akash Jadon' : undefined);
-    router.push('/');
+    const res = await signInWithPassword(email, password);
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error || 'Invalid email or password.');
+      return;
+    }
+    navigateNext();
   };
 
   return (
@@ -54,6 +77,11 @@ export default function SignInPage() {
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-5">
+                {error && (
+                  <div className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+                    {error}
+                  </div>
+                )}
                 <div>
                   <label htmlFor="email" className="text-sm text-slate-900 font-bold mb-2 block">
                     Email
@@ -76,7 +104,7 @@ export default function SignInPage() {
                     </label>
                     <button
                       type="button"
-                      onClick={() => setPassword('operator-sandbox-2026')}
+                      onClick={() => void handleSandbox()}
                       className="text-xs text-gray-600 hover:text-gray-900 cursor-pointer"
                     >
                       Use Sandbox Credentials

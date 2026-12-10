@@ -9,18 +9,30 @@ import { useWorkspace } from '@/components/WorkspaceProvider';
 
 export default function SignUpPage() {
   const router = useRouter();
-  const { signInSandbox } = useWorkspace();
-  const [name, setName] = useState('Akash Jadon');
-  const [email, setEmail] = useState('akash@akashworks.online');
-  const [password, setPassword] = useState('operator-sandbox-2026');
+  const { signUpWithPassword } = useWorkspace();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters.');
+      return;
+    }
     setBusy(true);
-    await signInSandbox(email, name);
-    router.push('/');
+    const res = await signUpWithPassword(name, email, password);
+    setBusy(false);
+    if (!res.ok) {
+      setError(res.error || 'Could not create workspace.');
+      return;
+    }
+    router.replace('/');
+    router.refresh();
   };
 
   return (
@@ -42,6 +54,11 @@ export default function SignUpPage() {
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-4">
+                {error && (
+                  <div className="rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+                    {error}
+                  </div>
+                )}
                 <div>
                   <label htmlFor="name" className="text-sm text-slate-900 font-bold mb-1.5 block">
                     Operator Name
@@ -50,6 +67,7 @@ export default function SignUpPage() {
                     id="name"
                     type="text"
                     required
+                    placeholder="Maya Patel"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     className="w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0056D2]/30"
@@ -63,6 +81,7 @@ export default function SignUpPage() {
                     id="email"
                     type="email"
                     required
+                    placeholder="maya@company.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0056D2]/30"
@@ -77,6 +96,8 @@ export default function SignUpPage() {
                       id="password"
                       type={showPw ? 'text' : 'password'}
                       required
+                      minLength={6}
+                      placeholder="Minimum 6 characters"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       className="w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2.5 pr-10 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0056D2]/30"

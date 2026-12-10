@@ -1,14 +1,25 @@
 import { NextResponse } from 'next/server';
 import { simulateToolOutput } from '@/lib/agent-engine';
+import { getSessionUser } from '@/lib/auth';
 import { createSignedAuditEntry } from '@/lib/hmac';
-import { readServerWorkspace, writeServerWorkspace } from '@/lib/server-store';
+import {
+  canRoleApproveHitl,
+  isOfflineTestMode,
+  readOfflineFallbackWorkspace,
+  readUserWorkspace,
+  writeAuthenticatedSnapshotDirect,
+  writeOfflineFallbackWorkspace,
+} from '@/lib/server-store';
 import type { WorkspaceSnapshot } from '@/lib/types';
+
+export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request) {
   try {
     const body = (await req.json()) as {
       hitlId?: string;
       decision?: 'approved' | 'rejected';
+      orgId?: string;
       snapshot?: Partial<WorkspaceSnapshot>;
     };
 
@@ -16,7 +27,29 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: 'hitlId and valid decision are required.' }, { status: 400 });
     }
 
-    const snapshot = await readServerWorkspace(body.snapshot);
+    let snapshot: WorkspaceSnapshot;
+    let sessionUser = null;
+
+    if (isOfflineTestMode()) {
+      snapshot = await readOfflineFallbackWorkspace(body.snapshot);
+    } else {
+      sessionUser = await getSessionUser(req);
+      if (!sessionUser) {
+        return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
+      }
+      const userWs = await readUserWorkspace(sessionUser, body.orgId ?? body.snapshot?.activeOrgId);
+      if (!canRoleApproveHitl(userWs.activeRole)) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: `Role "${userWs.activeRole}" is not permitted to approve or reject guarded HITL operations.`,
+          },
+          { status: 403 }
+        );
+      }
+      snapshot = userWs.snapshot;
+    }
+
     const reqItem = snapshot.hitlQueue.find((h) => h.id === body.hitlId);
     if (!reqItem) {
       return NextResponse.json({ ok: false, error: 'HITL request not found.' }, { status: 404 });
@@ -73,7 +106,11 @@ export async function POST(req: Request) {
       }
     }
 
-    await writeServerWorkspace(snapshot);
+    if (isOfflineTestMode()) {
+      await writeOfflineFallbackWorkspace(snapshot);
+    } else if (sessionUser) {
+      await writeAuthenticatedSnapshotDirect(sessionUser, snapshot);
+    }
 
     return NextResponse.json({
       ok: true,

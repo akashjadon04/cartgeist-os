@@ -7,6 +7,13 @@ import { evaluateHitlPolicy, evaluatePromptShield } from '@/lib/guardrails';
 import { createSignedAuditEntry, verifyAuditChain } from '@/lib/hmac';
 import { buildMcpToolCatalog, handleMcpJsonRpc } from '@/lib/mcp';
 import { parseN8nWorkflowJson, SAMPLE_N8N_IMPORT_JSON } from '@/lib/n8n';
+import {
+  canRoleApproveHitl,
+  canRoleManageOrg,
+  canRoleMutateWorkspace,
+  getAllowedMcpScopesForRole,
+} from '@/lib/server-store';
+import { buildIsolatedOrgBundle } from '@/lib/tenant-seed';
 
 describe('CartGeist OS — 15 Specialists, Guardrails, n8n Bridge & Scoped MCP', () => {
   it('registers all 15 commerce, marketing, CRM, analytics & ops specialists', () => {
@@ -138,5 +145,35 @@ describe('CartGeist OS — 15 Specialists, Guardrails, n8n Bridge & Scoped MCP',
       expect(step.proofSha256).toHaveLength(24);
       expect(step.status).toBe('executed');
     }
+  });
+
+  it('provisions isolated multi-user tenant bundles and enforces RBAC role boundaries', () => {
+    const alice = buildIsolatedOrgBundle({
+      orgId: 'org-alice-1',
+      userId: 'user-alice-1',
+      userName: 'Alice Shop',
+      userEmail: 'alice@example.com',
+    });
+    const bob = buildIsolatedOrgBundle({
+      orgId: 'org-bob-2',
+      userId: 'user-bob-2',
+      userName: 'Bob Commerce',
+      userEmail: 'bob@example.com',
+    });
+
+    expect(alice.org.id).not.toBe(bob.org.id);
+    expect(alice.workspace.secrets).toHaveLength(0);
+    expect(alice.workspace.hitlQueue).toHaveLength(0);
+    expect(alice.workspace.agents).toHaveLength(INITIAL_AGENTS.length);
+    expect(alice.workspace.auditLedger[0]?.status).toBe('verified');
+
+    expect(getAllowedMcpScopesForRole('Viewer')).toEqual(['read']);
+    expect(getAllowedMcpScopesForRole('Operator')).toEqual(['read', 'write']);
+    expect(canRoleMutateWorkspace('Viewer')).toBe(false);
+    expect(canRoleApproveHitl('Viewer')).toBe(false);
+    expect(canRoleApproveHitl('Operator')).toBe(true);
+    expect(canRoleManageOrg('Operator')).toBe(false);
+    expect(canRoleManageOrg('Admin')).toBe(true);
+    expect(canRoleManageOrg('Owner')).toBe(true);
   });
 });
