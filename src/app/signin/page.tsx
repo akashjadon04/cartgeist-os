@@ -21,8 +21,12 @@ export default function SignInPage() {
       typeof window !== 'undefined'
         ? new URLSearchParams(window.location.search).get('next')
         : null;
-    router.replace(nextParam && nextParam.startsWith('/') ? nextParam : '/');
-    router.refresh();
+    const target = nextParam && nextParam.startsWith('/') ? nextParam : '/';
+    if (typeof window !== 'undefined') {
+      window.location.assign(target);
+      return;
+    }
+    router.replace(target);
   };
 
   const handleSandbox = async () => {

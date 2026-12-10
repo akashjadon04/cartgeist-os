@@ -106,11 +106,32 @@ interface WorkspaceContextValue {
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
-export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
-  const [snapshot, setSnapshot] = useState<WorkspaceSnapshot>(() => ({
-    ...createInitialSnapshot(),
+function createPlaceholderSnapshot(): WorkspaceSnapshot {
+  const base = createInitialSnapshot();
+  return {
+    ...base,
     sessionSignedIn: false,
-  }));
+    profile: {
+      ...base.profile,
+      name: 'Operator',
+      email: '',
+      title: 'Workspace Session',
+    },
+    organizations: base.organizations.slice(0, 1).map((o) => ({
+      ...o,
+      name: 'Loading workspace...',
+      members: [],
+    })),
+    threads: [],
+    tasks: [],
+    secrets: [],
+    hitlQueue: [],
+    executions: [],
+  };
+}
+
+export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
+  const [snapshot, setSnapshot] = useState<WorkspaceSnapshot>(() => createPlaceholderSnapshot());
   const [hydrated, setHydrated] = useState(false);
   const [activeRole, setActiveRole] = useState<OrganizationMember['role']>('Owner');
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -164,7 +185,14 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     }
 
     void (async () => {
-      await refreshWorkspace();
+      const p = typeof window !== 'undefined' ? window.location.pathname : '/';
+      const isPublic =
+        p === '/signin' || p.startsWith('/signin/') ||
+        p === '/signup' || p.startsWith('/signup/') ||
+        p === '/shared' || p.startsWith('/shared/');
+      if (!isPublic) {
+        await refreshWorkspace();
+      }
       setHydrated(true);
     })();
   }, [refreshWorkspace]);

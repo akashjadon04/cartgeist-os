@@ -31,6 +31,10 @@ export default function SignUpPage() {
       setError(res.error || 'Could not create workspace.');
       return;
     }
+    if (typeof window !== 'undefined') {
+      window.location.assign('/');
+      return;
+    }
     router.replace('/');
     router.refresh();
   };
